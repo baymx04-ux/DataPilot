@@ -13,6 +13,9 @@ export {
   type DatasetUploadResponse,
   type DatasetListItem,
   type DatasetListResponse,
+  type DatasetDetail,
+  type DatasetPreviewResponse,
+  type DatasetProfileResponse,
   DatasetError,
   handleDatasetError,
 } from './datasets'
