@@ -1,0 +1,27 @@
+export { api, ApiError, extractError } from './client'
+export {
+  authApi,
+  type RegisterPayload,
+  type LoginPayload,
+  type TokenResponse,
+  type UserRead,
+  AuthError,
+  handleAuthError,
+} from './auth'
+export {
+  datasetsApi,
+  type DatasetUploadResponse,
+  type DatasetListItem,
+  type DatasetListResponse,
+  DatasetError,
+  handleDatasetError,
+} from './datasets'
+export {
+  conversationsApi,
+  type ConversationCreate,
+  type ConversationRead,
+  type MessageCreate,
+  type MessageRead,
+  ConversationError,
+  handleConversationError,
+} from './conversations'

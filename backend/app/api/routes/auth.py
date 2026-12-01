@@ -1,0 +1,115 @@
+"""Authentication routes: register, login, logout, me."""
+
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user, get_db
+from app.core.config import settings
+from app.core.rate_limit import auth_rate_limiter
+from app.core.security import create_access_token
+from app.database.models.user import User
+from app.schemas.auth import TokenResponse, UserCreate, UserLogin, UserRead
+
+router = APIRouter(prefix="/auth", tags=["auth"])
+
+
+def _set_auth_cookie(response: Response, token: str) -> None:
+    """Set an HTTP-only, SameSite cookie with the access token."""
+    response.set_cookie(
+        key="access_token",
+        value=token,
+        httponly=True,
+        secure=settings.APP_ENV == "production",
+        samesite="lax",
+        path="/",
+        max_age=settings.GEMINI_TIMEOUT_SECONDS * 60,
+    )
+
+
+def _clear_auth_cookie(response: Response) -> None:
+    """Clear the auth cookie."""
+    response.delete_cookie(key="access_token", path="/")
+
+
+@router.post("/register", response_model=TokenResponse, status_code=201)
+def register(
+    request: Request,
+    response: Response,
+    user_in: UserCreate,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    """Register a new user and return an access token.
+
+    Rate limited to 5 requests per minute per client host.
+    """
+    client_host = request.client.host if request.client else "unknown"
+    if not auth_rate_limiter.is_allowed(client_host):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many registration attempts. Try again later.",
+        )
+
+    from app.services.auth.service import register_user
+
+    try:
+        user = register_user(db, user_in.email, user_in.password)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        )
+    db.commit()
+
+    token = create_access_token(subject=user.email)
+    _set_auth_cookie(response, token)
+    return TokenResponse(access_token=token)
+
+
+@router.post("/login", response_model=TokenResponse)
+def login(
+    request: Request,
+    response: Response,
+    user_in: UserLogin,
+    db: Session = Depends(get_db),
+) -> TokenResponse:
+    """Authenticate a user and return an access token.
+
+    Rate limited to 5 requests per minute per client host.
+    Returns a generic error to avoid user enumeration.
+    """
+    client_host = request.client.host if request.client else "unknown"
+    if not auth_rate_limiter.is_allowed(client_host):
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many login attempts. Try again later.",
+        )
+
+    from app.services.auth.service import authenticate_user
+
+    user = authenticate_user(db, user_in.email, user_in.password)
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid email or password",
+        )
+
+    token = create_access_token(subject=user.email)
+    _set_auth_cookie(response, token)
+    return TokenResponse(access_token=token)
+
+
+@router.post("/logout", status_code=204)
+def logout(response: Response) -> None:
+    """Clear the auth cookie to end the session."""
+    _clear_auth_cookie(response)
+
+
+@router.get("/me", response_model=UserRead)
+def get_me(current_user: User = Depends(get_current_user)) -> UserRead:
+    """Return the currently authenticated user's profile."""
+    return UserRead(
+        id=str(current_user.id),
+        email=current_user.email,
+        is_active=current_user.is_active,
+    )
