@@ -3,6 +3,7 @@ import AppShell from './components/layout/AppShell'
 import Dashboard from './pages/Dashboard'
 import Datasets from './pages/Datasets'
 import DatasetDetail from './pages/DatasetDetail'
+import AnalysisWorkspace from './pages/AnalysisWorkspace'
 import History from './pages/History'
 
 function App() {
@@ -14,6 +15,10 @@ function App() {
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="datasets" element={<Datasets />} />
         <Route path="datasets/:datasetId" element={<DatasetDetail />} />
+        <Route
+          path="datasets/:datasetId/analysis"
+          element={<AnalysisWorkspace />}
+        />
         <Route path="history" element={<History />} />
       </Route>
     </Routes>
