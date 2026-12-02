@@ -15,3 +15,7 @@ class SandboxExecutionError(SandboxError):
 
 class SandboxConfigurationError(SandboxError):
     """Raised when the sandbox is misconfigured (e.g. missing image)."""
+
+
+class SandboxOutputError(SandboxError):
+    """Raised when sandbox output fails validation."""

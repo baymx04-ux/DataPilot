@@ -51,8 +51,10 @@ from app.services.sandbox.exceptions import (
     SandboxConfigurationError,
     SandboxError,
     SandboxExecutionError,
+    SandboxOutputError,
     SandboxTimeoutError,
 )
+from app.services.sandbox.output import validate_sandbox_output
 
 logger = logging.getLogger(__name__)
 
@@ -191,15 +193,22 @@ class SandboxManager:
                 )
 
             with open(output_file, "r", encoding="utf-8") as fh:
-                output = json.load(fh)
+                raw_output = json.load(fh)
+
+            try:
+                output = validate_sandbox_output(raw_output)
+            except SandboxOutputError as exc:
+                raise SandboxExecutionError(
+                    f"Sandbox output validation failed: {exc}"
+                )
 
             if exit_code != 0:
                 raise SandboxExecutionError(
                     f"Sandbox job failed with exit code {exit_code}: "
-                    f"{output.get('stderr', '')[:500]}"
+                    f"{output.stderr[:500]}"
                 )
 
-            return output
+            return output.model_dump()
 
         finally:
             # Always remove the container in a finally-style cleanup path
