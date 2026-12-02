@@ -10,6 +10,7 @@ click==8.5.1
 cryptography==50.0.2
 dnspython==2.9.2
 distro==1.9.0
+docker==7.2.0
 duckdb==2.0.1
 email-validator==2.4.0
 fastapi==0.165.0
