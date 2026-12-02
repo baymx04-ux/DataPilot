@@ -1,8 +1,10 @@
-"""Strict Pydantic schemas for the AI planning response.
+"""Strict Pydantic schemas for the AI planning and code-generation
+responses.
 
 These schemas validate structured output from Gemini during the PLANNING
-stage of the agent pipeline. Extra fields are rejected (extra='forbid')
-and cross-field consistency rules enforce the clarification contract.
+and CODE GENERATION stages of the agent pipeline. Extra fields are
+rejected (extra='forbid') and cross-field consistency rules enforce the
+contracts documented in IMPLEMENTATION_PLAN.md Sections 9.2 and 9.4.
 """
 
 from __future__ import annotations
@@ -100,3 +102,93 @@ class PlanResponse(BaseModel):
                 "required_columns must not contain empty or whitespace-only strings"
             )
         return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Code generation response schema (IMPLEMENTATION_PLAN.md Section 9.4)
+# ---------------------------------------------------------------------------
+
+
+class ChartRequest(BaseModel):
+    """Describes an optional chart the generated code should produce."""
+
+    model_config = {"extra": "forbid"}
+
+    requested: bool = False
+    chart_type: Literal["bar", "line", "scatter", "pie"] = "bar"
+    x_column: str | None = None
+    y_column: str | None = None
+    title: str = ""
+
+    @field_validator("x_column", "y_column", "title", mode="before")
+    @classmethod
+    def _coerce_empty_str_to_none(cls, v):
+        """Treat empty string as null for optional string fields."""
+        if v == "":
+            return None
+        return v
+
+    @model_validator(mode="after")
+    def _chart_columns_required_when_requested(self) -> Self:
+        """When a chart is requested, x_column and y_column must be set."""
+        if self.requested:
+            if not self.x_column or not self.x_column.strip():
+                raise ValueError(
+                    "x_column is required when chart_request.requested is true"
+                )
+            if not self.y_column or not self.y_column.strip():
+                raise ValueError(
+                    "y_column is required when chart_request.requested is true"
+                )
+        return self
+
+
+class VerificationRequest(BaseModel):
+    """Describes an optional independent verification the generated code
+    should support."""
+
+    model_config = {"extra": "forbid"}
+
+    requested: bool = False
+    metrics: list[str] = Field(default_factory=list)
+
+    @field_validator("metrics")
+    @classmethod
+    def _metrics_not_empty_strings(cls, v: list[str]) -> list[str]:
+        """Reject empty or whitespace-only metric names."""
+        cleaned = [m.strip() for m in v if m and m.strip()]
+        if len(cleaned) != len(v):
+            raise ValueError(
+                "metrics must not contain empty or whitespace-only strings"
+            )
+        return cleaned
+
+
+class CodeGenerationResponse(BaseModel):
+    """Structured code generation response produced by the CODE GENERATION
+    stage of the agent pipeline.
+
+    Fields mirror the example code-generation response in
+    IMPLEMENTATION_PLAN.md Section 9.2. Extra fields are rejected to
+    prevent prompt-injection or model drift from introducing unexpected
+    keys. The generated `code` field is validated separately by the code
+    policy validator (see ``CodeGenerationService``).
+    """
+
+    model_config = {"extra": "forbid"}
+
+    explanation: str = Field(min_length=1)
+    code: str = Field(min_length=1)
+    result_description: str = Field(min_length=1)
+    chart_request: ChartRequest = Field(default_factory=ChartRequest)
+    verification_request: VerificationRequest = Field(
+        default_factory=VerificationRequest
+    )
+
+    @field_validator("explanation", "result_description")
+    @classmethod
+    def _not_empty(cls, v: str) -> str:
+        if not v or not v.strip():
+            raise ValueError("field must not be empty")
+        return v.strip()
+

@@ -1,0 +1,7 @@
+# Sandbox build artifacts and outputs
+/output/result.json
+/output/result.json.tmp
+__pycache__/
+*.pyc
+.env
+.data/

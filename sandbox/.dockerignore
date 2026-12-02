@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.env
+.output/
+result.json
+result.json.tmp
+.git/

@@ -1,0 +1,6 @@
+# Sandbox image dependencies (pinned).
+# Only the runtime dependencies required for the MVP analysis sandbox.
+# No package installation or runtime download is permitted inside the container.
+pandas==3.1.2
+duckdb==2.0.1
+numpy==2.5.5
