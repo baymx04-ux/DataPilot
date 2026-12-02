@@ -447,6 +447,7 @@ class OrchestratorService:
                             metric_name=metric_name,
                             primary_value=sandbox_output.result,
                             independent_value=None,
+                            storage_key=dataset.storage_key,
                             tolerance=None,
                         )
                     )
