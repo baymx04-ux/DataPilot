@@ -4,7 +4,8 @@ Only this component may create and control Docker execution containers.
 All container restrictions are enforced here in application code -- never
 from model output.
 
-Security restrictions enforced (IMPLEMENTATION_PLAN.md Section 10):
+Security restrictions enforced (IMPLEMENTATION_PLAN.md Section 10,
+PROMPTS.md Prompt 21):
 - Network mode: none (no network access)
 - Non-root user (datapilot)
 - Read-only root filesystem
@@ -17,6 +18,8 @@ Security restrictions enforced (IMPLEMENTATION_PLAN.md Section 10):
 - Bounded stdout/stderr
 - Drop all Linux capabilities
 - no-new-privileges
+- Seccomp profile (restrictive syscall filter)
+- AppArmor profile where available
 - No privileged mode
 - No host PID, IPC, or network namespace
 - No host directory mounts other than input/output
@@ -52,6 +55,10 @@ from app.services.sandbox.exceptions import (
 )
 
 logger = logging.getLogger(__name__)
+
+# Path to the seccomp profile bundled with the sandbox image.
+_SECCOMP_PROFILE_NAME = "seccomp-profile.json"
+_APPARMOR_PROFILE = "docker-default"
 
 
 class SandboxManagerError(Exception):
@@ -262,7 +269,11 @@ class SandboxManager:
             cpu_period=100000,
             pids_limit=self._pids_limit,
             # Security restrictions
-            security_opt=["no-new-privileges"],
+            security_opt=[
+                "no-new-privileges",
+                f"seccomp={_SECCOMP_PROFILE_NAME}",
+                f"apparmor={_APPARMOR_PROFILE}",
+            ],
             cap_drop=["ALL"],
             read_only=True,
             # Detached so we can enforce our own timeout
