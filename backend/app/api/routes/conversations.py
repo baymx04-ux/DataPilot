@@ -111,6 +111,52 @@ def get_messages(
     ]
 
 
+@router.get("/{conversation_id}", response_model=ConversationRead)
+def get_conversation(
+    current_user: Annotated[User, Depends(get_current_user)],
+    conversation_id: Annotated[uuid.UUID, Path(...)],
+    db: Session = Depends(get_db),
+) -> ConversationRead:
+    """Get a conversation by ID. Ownership is enforced."""
+    conversation = service.get_conversation(db, current_user.id, conversation_id)
+    if conversation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
+    return ConversationRead(
+        id=str(conversation.id),
+        dataset_id=str(conversation.dataset_id),
+        title=conversation.title,
+        created_at=conversation.created_at.isoformat()
+        if conversation.created_at
+        else "",
+        updated_at=conversation.updated_at.isoformat()
+        if conversation.updated_at
+        else None,
+    )
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(
+    current_user: Annotated[User, Depends(get_current_user)],
+    conversation_id: Annotated[uuid.UUID, Path(...)],
+    db: Session = Depends(get_db),
+) -> None:
+    """Delete a conversation owned by the user.
+
+    Messages and analysis runs cascade-delete per model configuration.
+    """
+    conversation = service.get_conversation(db, current_user.id, conversation_id)
+    if conversation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
+    db.delete(conversation)
+    db.commit()
+
+
 @router.post(
     "/{conversation_id}/messages",
     response_model=MessageRead,
