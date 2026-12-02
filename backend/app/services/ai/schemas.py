@@ -118,7 +118,7 @@ class ChartRequest(BaseModel):
     chart_type: Literal["bar", "line", "scatter", "pie"] = "bar"
     x_column: str | None = None
     y_column: str | None = None
-    title: str = ""
+    title: str | None = None
 
     @field_validator("x_column", "y_column", "title", mode="before")
     @classmethod
