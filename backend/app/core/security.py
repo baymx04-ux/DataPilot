@@ -29,7 +29,7 @@ def create_access_token(subject: str, expires_delta: timedelta | None = None) ->
     The subject is the user's email (unique identifier).
     """
     if expires_delta is None:
-        expires_delta = timedelta(minutes=settings.GEMINI_TIMEOUT_SECONDS)
+        expires_delta = timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
 
     expire = datetime.now(timezone.utc) + expires_delta
     to_encode = {"sub": subject, "exp": expire}

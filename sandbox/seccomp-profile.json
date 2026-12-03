@@ -157,11 +157,11 @@
     },
     {
       "name": "execve",
-      "action": "SCMP_ACT_ALLOW"
+      "action": "SCMP_ACT_ERRNO"
     },
     {
       "name": "execveat",
-      "action": "SCMP_ACT_ALLOW"
+      "action": "SCMP_ACT_ERRNO"
     },
     {
       "name": "exit",
@@ -221,7 +221,7 @@
     },
     {
       "name": "fork",
-      "action": "SCMP_ACT_ALLOW"
+      "action": "SCMP_ACT_ERRNO"
     },
     {
       "name": "fstat",
@@ -1205,7 +1205,7 @@
     },
     {
       "name": "vfork",
-      "action": "SCMP_ACT_ALLOW"
+      "action": "SCMP_ACT_ERRNO"
     },
     {
       "name": "vhangup",

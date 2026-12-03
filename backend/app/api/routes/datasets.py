@@ -1,13 +1,16 @@
 """Dataset routes: upload, list, detail, preview, profile, delete."""
 
+import logging
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, status
+from fastapi import APIRouter, Depends, File, HTTPException, Path, Query, Request, status
 from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
+from app.core.csrf import require_csrf
+from app.services.cache.service import CacheService
 from app.database.models.dataset import Dataset
 from app.database.models.user import User
 from app.schemas.datasets import (
@@ -18,6 +21,8 @@ from app.schemas.datasets import (
     DatasetProfileResponse,
     DatasetUploadResponse,
 )
+
+logger = logging.getLogger(__name__)
 from app.services.datasets import service
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
@@ -61,6 +66,7 @@ def upload_dataset(
     current_user: Annotated[User, Depends(get_current_user)],
     file: Annotated[UploadFile, File(...)] = ...,
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> DatasetUploadResponse:
     """Upload and validate a CSV file.
 
@@ -68,6 +74,14 @@ def upload_dataset(
     and malformed rows. Stores the file privately under a generated UUID
     key and persists metadata to PostgreSQL.
     """
+    # Validate Content-Type header when provided
+    content_type = file.content_type
+    if content_type is not None and content_type.lower() != "text/csv":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid file type. Only CSV files are accepted.",
+        )
+
     contents = file.file.read()
     try:
         dataset = service.process_upload(
@@ -208,6 +222,7 @@ def delete_dataset(
     current_user: Annotated[User, Depends(get_current_user)],
     dataset_id: Annotated[uuid.UUID, Path(...)],
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> None:
     """Delete a dataset's physical file and database record.
 
@@ -221,3 +236,15 @@ def delete_dataset(
             detail="Dataset not found",
         )
     db.commit()
+
+    # Invalidate cached analysis results for this dataset so stale results
+    # are not served after deletion.
+    try:
+        cache_service = CacheService(db=db)
+        cache_service.invalidate_for_dataset(
+            user_id=str(current_user.id),
+            dataset_id=str(dataset_id),
+        )
+    except Exception:
+        # Cache invalidation must not fail the deletion
+        logger.warning("Cache invalidation failed for dataset %s", dataset_id)

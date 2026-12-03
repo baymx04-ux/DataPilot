@@ -1,10 +1,13 @@
 """Authentication routes: register, login, logout, me."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
+from app.core.csrf import clear_csrf_cookie, generate_csrf_token, require_csrf, set_csrf_cookie
 from app.core.rate_limit import auth_rate_limiter
 from app.core.security import create_access_token
 from app.database.models.user import User
@@ -14,7 +17,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _set_auth_cookie(response: Response, token: str) -> None:
-    """Set an HTTP-only, SameSite cookie with the access token."""
+    """Set an HTTP-only, SameSite cookie with the access token and a CSRF cookie."""
     response.set_cookie(
         key="access_token",
         value=token,
@@ -22,13 +25,16 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         secure=settings.APP_ENV == "production",
         samesite="lax",
         path="/",
-        max_age=settings.GEMINI_TIMEOUT_SECONDS * 60,
+        max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
+    csrf_token = generate_csrf_token()
+    set_csrf_cookie(response, csrf_token, secure=settings.APP_ENV == "production")
 
 
 def _clear_auth_cookie(response: Response) -> None:
-    """Clear the auth cookie."""
+    """Clear the auth cookie and CSRF cookie."""
     response.delete_cookie(key="access_token", path="/")
+    clear_csrf_cookie(response)
 
 
 @router.post("/register", response_model=TokenResponse, status_code=201)
@@ -37,6 +43,7 @@ def register(
     response: Response,
     user_in: UserCreate,
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> TokenResponse:
     """Register a new user and return an access token.
 
@@ -71,6 +78,7 @@ def login(
     response: Response,
     user_in: UserLogin,
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> TokenResponse:
     """Authenticate a user and return an access token.
 
@@ -100,7 +108,10 @@ def login(
 
 
 @router.post("/logout", status_code=204)
-def logout(response: Response) -> None:
+def logout(
+    response: Response,
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
+) -> None:
     """Clear the auth cookie to end the session."""
     _clear_auth_cookie(response)
 

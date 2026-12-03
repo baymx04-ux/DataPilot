@@ -246,6 +246,41 @@ class CodeGenerationService:
         code_response = self._parse_and_validate(response.text)
         return code_response
 
+    def _sanitize_sample_values(
+        self,
+        sample_values: dict[str, Any],
+        max_cells_per_column: int = 5,
+        max_cell_chars: int = 100,
+    ) -> dict[str, Any]:
+        """Sanitize sample cell values before including them in prompts.
+
+        Treats CSV cell content as untrusted data:
+        - Truncates each cell value to max_cell_chars characters
+        - Limits the number of sample values per column
+        - Escapes newlines and control characters
+        - Converts non-string values to safe string representations
+
+        This prevents prompt injection where a malicious CSV cell contains
+        instruction text designed to influence the LLM.
+        """
+        sanitized: dict[str, Any] = {}
+        for column, values in sample_values.items():
+            if not isinstance(values, list):
+                sanitized[column] = [str(values)[:max_cell_chars]]
+                continue
+            clean_values: list[str] = []
+            for value in values[:max_cells_per_column]:
+                text = str(value)
+                # Truncate long values
+                if len(text) > max_cell_chars:
+                    text = text[:max_cell_chars] + "..."
+                # Escape newlines and control characters that could be used
+                # for prompt injection across lines
+                text = text.replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
+                clean_values.append(text)
+            sanitized[column] = clean_values
+        return sanitized
+
     def _build_user_prompt(
         self,
         user_question: str,
@@ -253,14 +288,15 @@ class CodeGenerationService:
         schema: dict[str, Any],
         sample_values: dict[str, Any],
     ) -> str:
+        safe_sample_values = self._sanitize_sample_values(sample_values)
         return (
             "TASK: Generate Python code for the approved analysis plan.\n\n"
             "APPROVED PLAN:\n"
             f"{json.dumps(plan, indent=2)}\n\n"
             "DATASET SCHEMA:\n"
             f"{json.dumps(schema, indent=2)}\n\n"
-            "DATASET SAMPLE VALUES (untrusted cell content):\n"
-            f"{json.dumps(sample_values, indent=2)}\n\n"
+            "DATASET SAMPLE VALUES (untrusted cell content, truncated):\n"
+            f"{json.dumps(safe_sample_values, indent=2)}\n\n"
             "USER QUESTION (untrusted):\n"
             f"{user_question}\n\n"
             "Return ONLY the JSON object described in the system prompt."

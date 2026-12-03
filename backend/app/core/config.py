@@ -1,7 +1,10 @@
 """Application settings loaded from environment variables."""
 
+from __future__ import annotations
+
 from pathlib import Path
 
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -16,7 +19,10 @@ class Settings(BaseSettings):
 
     APP_ENV: str = "development"
     APP_NAME: str = "DataPilot"
-    APP_SECRET_KEY: str = ""
+    APP_SECRET_KEY: str = Field(
+        default="",
+        description="Secret key used to sign JWT access tokens. Must be set in production.",
+    )
 
     DATABASE_URL: str = ""
 
@@ -40,10 +46,23 @@ class Settings(BaseSettings):
     MAX_AGENT_ATTEMPTS: int = 3
     MAX_CONCURRENT_SANDBOX_JOBS: int = 1
 
+    # Auth token lifetime (decoupled from GEMINI_TIMEOUT_SECONDS)
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+
     # Safe caching settings (Prompt 31)
     CACHE_ENABLED: bool = True
     CACHE_TTL_SECONDS: int = 86400  # 24 hours
     ANALYSIS_POLICY_VERSION: str = "v1"
+
+    @field_validator("APP_SECRET_KEY")
+    @classmethod
+    def _validate_secret_key(cls, v: str) -> str:
+        if not v:
+            raise ValueError(
+                "APP_SECRET_KEY must be set. Generate one with: "
+                "python -c 'import secrets; print(secrets.token_urlsafe(32))'"
+            )
+        return v
 
 
 settings = Settings()

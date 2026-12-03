@@ -3,10 +3,11 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Path, status
+from fastapi import APIRouter, Depends, HTTPException, Path, Request, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db, get_orchestrator
+from app.core.csrf import require_csrf
 from app.database.models.analysis_run import AnalysisRun
 from app.database.models.conversation import Conversation
 from app.database.models.dataset import Dataset
@@ -31,6 +32,7 @@ def create_conversation(
     current_user: Annotated[User, Depends(get_current_user)],
     conversation_in: ConversationCreate,
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> ConversationRead:
     """Create a new conversation for a dataset owned by the user."""
     try:
@@ -186,6 +188,7 @@ def add_message(
     conversation_id: Annotated[uuid.UUID, Path(...)],
     message_in: MessageCreate,
     db: Session = Depends(get_db),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> MessageRead:
     """Add a message to a conversation owned by the user."""
     conversation = service.get_conversation(db, current_user.id, conversation_id)
@@ -225,6 +228,7 @@ async def analyze(
     message_in: MessageCreate,
     db: Session = Depends(get_db),
     orchestrator: OrchestratorService = Depends(get_orchestrator),
+    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> dict:
     """Ask a question: store user message, run the full analysis pipeline,
     store the assistant response, and return the analysis result.
