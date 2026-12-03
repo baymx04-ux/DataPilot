@@ -40,5 +40,10 @@ class Settings(BaseSettings):
     MAX_AGENT_ATTEMPTS: int = 3
     MAX_CONCURRENT_SANDBOX_JOBS: int = 1
 
+    # Safe caching settings (Prompt 31)
+    CACHE_ENABLED: bool = True
+    CACHE_TTL_SECONDS: int = 86400  # 24 hours
+    ANALYSIS_POLICY_VERSION: str = "v1"
+
 
 settings = Settings()

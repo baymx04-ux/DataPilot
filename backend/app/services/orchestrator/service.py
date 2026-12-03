@@ -60,6 +60,7 @@ from app.services.ai.planner import (
 )
 from app.services.ai.schemas import CodeGenerationResponse
 from app.services.ai.schemas import PlanResponse
+from app.services.cache.service import CacheService
 from app.services.orchestrator.response_composer import ResponseComposer
 from app.services.orchestrator.schemas import AnalysisRunResponse
 from app.services.sandbox.exceptions import (
@@ -155,6 +156,34 @@ class OrchestratorService:
         )
         db.add(analysis_run)
         db.flush()
+
+        # ── CACHE CHECK ────────────────────────────────────────────────
+        # Return cached result if available and valid. Only fully verified
+        # results are cached, so a cache hit means we can skip the pipeline.
+        cache_service = CacheService(db=db)
+        cached_answer, miss_reason = cache_service.get(
+            user=user,
+            dataset=dataset,
+            question=question,
+        )
+        if cached_answer is not None:
+            analysis_run.status = "completed"
+            analysis_run.final_answer = cached_answer.get("answer")
+            analysis_run.verification_status = cached_answer.get(
+                "verification_status"
+            )
+            analysis_run.completed_at = datetime.now(timezone.utc)
+            db.add(analysis_run)
+            db.commit()
+            return AnalysisRunResponse(
+                run_id=str(analysis_run.id),
+                status="completed",
+                answer=cached_answer.get("answer"),
+                verification_status=cached_answer.get("verification_status"),
+                error_message=None,
+                attempt_count=analysis_run.attempt_count,
+                conversation_id=str(conversation.id),
+            )
 
         try:
             result = await self._execute_pipeline(
@@ -479,6 +508,23 @@ class OrchestratorService:
                 analysis_run.duration_ms = sandbox_output.duration_ms
                 db.add(analysis_run)
                 db.flush()
+
+                # ── CACHE STORE ────────────────────────────────────────
+                # Only cache successful, fully-verified results. Never cache
+                # failures, rejections, clarifications, or incomplete
+                # verification results.
+                if verification_status == "verified":
+                    cache_service = CacheService(db=db)
+                    cache_service.set(
+                        user=user,
+                        dataset=dataset,
+                        question=question,
+                        answer={
+                            "answer": answer,
+                            "verification_status": verification_status,
+                        },
+                        verification_status=verification_status,
+                    )
 
                 return AnalysisRunResponse(
                     run_id=str(analysis_run.id),
