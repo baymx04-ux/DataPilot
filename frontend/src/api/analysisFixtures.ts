@@ -15,29 +15,46 @@
  */
 
 export const DEV_FIXTURE_BANNER =
-  'Development fixture — analysis API not yet implemented';
+  'Development fixture — analysis API not yet implemented'
 
 export interface DevAnalysisResult {
   /** Always true so callers can distinguish fixtures from real results. */
-  devFixture: true;
+  devFixture: true
   /** The question that produced this result. */
-  question: string;
+  question: string
   /** Plain-language answer composed from fixture data (not a real calculation). */
-  answer: string;
+  answer: string
   /** Bounded table of fixture data for display only. */
   table: {
-    columns: string[];
-    rows: string[][];
-  };
+    columns: string[]
+    rows: string[][]
+  }
   /** Verification status — deliberately NOT 'verified' since no real verification ran. */
   verificationStatus:
     | 'verified'
     | 'mismatch'
     | 'not_applicable'
     | 'unverified'
-    | 'verification_error';
+    | 'verification_error'
   /** Human-readable explanation of the verification status. */
-  verificationExplanation: string;
+  verificationExplanation: string
+  /** Optional chart specification for development testing only. */
+  chartSpec?: {
+    chart_type: string
+    title: string
+    x_column: string | null
+    y_column: string | null
+    data: Record<string, string | number | null>[]
+  }
+  /** Optional method details for development testing only. */
+  methodDetails?: {
+    intent: string
+    understoodQuestion: string
+    assumptions: string[]
+    limitations: string[]
+    steps: string[]
+    requiredColumns: string[]
+  }
 }
 
 /**
@@ -48,7 +65,20 @@ export interface DevAnalysisResult {
  * built and tested before the real analysis API exists.
  */
 export function devAnalysisResult(question: string): DevAnalysisResult {
-  return {
+  const lower = question.toLowerCase()
+
+  // Chart fixture for visualization questions
+  const hasChartRequest =
+    lower.includes('chart') ||
+    lower.includes('graph') ||
+    lower.includes('plot') ||
+    lower.includes('visualize') ||
+    lower.includes('bar') ||
+    lower.includes('line') ||
+    lower.includes('scatter') ||
+    lower.includes('pie')
+
+  const base: DevAnalysisResult = {
     devFixture: true,
     question,
     answer:
@@ -68,5 +98,40 @@ export function devAnalysisResult(question: string): DevAnalysisResult {
       'No real calculation ran, so no independent verification was possible. ' +
       'This status will come from the backend verification service once the ' +
       'analysis API is implemented.',
-  };
+  }
+
+  if (hasChartRequest) {
+    return {
+      ...base,
+      chartSpec: {
+        chart_type: 'bar',
+        title: 'Sample Chart (Dev Fixture)',
+        x_column: 'Category',
+        y_column: 'Value',
+        data: [
+          { Category: 'A', Value: 100 },
+          { Category: 'B', Value: 75 },
+          { Category: 'C', Value: 50 },
+        ],
+      },
+      methodDetails: {
+        intent: 'visualization_request',
+        understoodQuestion: question,
+        assumptions: [
+          'The dataset contains categorical and numeric columns suitable for charting.',
+        ],
+        limitations: [
+          'This is development fixture data, not a real analysis result.',
+        ],
+        steps: [
+          'Identify chart-worthy columns from the dataset schema.',
+          'Aggregate values by category.',
+          'Render a bar chart with the aggregated data.',
+        ],
+        requiredColumns: ['Category', 'Value'],
+      },
+    }
+  }
+
+  return base
 }

@@ -23,6 +23,9 @@ import { Textarea } from '../components/ui/input'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
 import { StatusIndicator } from '../components/ui/status-indicator'
+import { VerificationSummary } from '../components/analysis/verification-summary'
+import { ChartPanel } from '../components/analysis/chart-panel'
+import { MethodDetails } from '../components/analysis/method-details'
 import {
   FileText,
   ChevronLeft,
@@ -198,20 +201,26 @@ function ResultsCanvas({
       </div>
 
       <div className="flex-1 space-y-4">
+        {/* Direct answer */}
         <div className="prose prose-sm text-text max-w-none">
           <p>{escapeHtml(result.answer)}</p>
         </div>
 
-        <div className="flex items-center gap-3">
-          <StatusIndicator
-            status={result.verificationStatus}
-            label={result.verificationStatus}
-          />
-          <p className="text-xs text-text-muted">
-            {result.verificationExplanation}
-          </p>
-        </div>
+        {/* Verification summary */}
+        <VerificationSummary
+          status={result.verificationStatus}
+          metricName={result.table.columns.join(', ')}
+          explanation={result.verificationExplanation}
+          primaryValue={result.table.rows.map((r) => r[1]).join(', ')}
+          independentValue={null}
+        />
 
+        {/* Chart panel — rendered when a chart spec is available */}
+        {result.chartSpec && (
+          <ChartPanel spec={result.chartSpec} />
+        )}
+
+        {/* Result table */}
         <div className="border border-border rounded-md">
           <div className="overflow-x-auto p-4">
             <table className="w-full text-left text-sm">
@@ -246,6 +255,18 @@ function ResultsCanvas({
             </table>
           </div>
         </div>
+
+        {/* Method details — collapsible */}
+        {result.methodDetails && (
+          <MethodDetails
+            assumptions={result.methodDetails.assumptions}
+            limitations={result.methodDetails.limitations}
+            steps={result.methodDetails.steps}
+            requiredColumns={result.methodDetails.requiredColumns}
+            intent={result.methodDetails.intent}
+            understoodQuestion={result.methodDetails.understoodQuestion}
+          />
+        )}
       </div>
     </Card>
   )

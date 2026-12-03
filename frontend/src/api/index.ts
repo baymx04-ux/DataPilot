@@ -29,6 +29,14 @@ export {
   handleConversationError,
 } from './conversations'
 export {
+  analysisApi,
+  type AnalysisRun,
+  type AnalysisRunCode,
+  type AnalysisRunVerification,
+  AnalysisError,
+  handleAnalysisError,
+} from './analysis'
+export {
   devAnalysisResult,
   type DevAnalysisResult,
   DEV_FIXTURE_BANNER,
