@@ -1,7 +1,7 @@
 # DataPilot Evaluation Suite
 
 This directory contains the known-answer evaluation dataset for DataPilot
-(Prompt 32 — Phase 7: Reliability, caching and evaluation).
+(Prompts 32–33 — Phase 7: Reliability, caching and evaluation).
 
 ## Structure
 
@@ -16,7 +16,9 @@ evaluation/
 ├── cases/             # Evaluation case definitions
 │   └── known_answer_cases.json
 ├── results/           # Evaluation run outputs (generated)
-├── run_evaluation.py  # Independent verification runner
+├── run_evaluation.py  # Independent verification runner (structure + recompute)
+├── evaluation_runner.py  # Pipeline execution runner (Prompt 33)
+├── compute_answers.py  # Answer computation script (used to generate fixtures)
 └── README.md          # This file
 ```
 
@@ -52,35 +54,47 @@ Each case specifies: dataset, question, expected intent, expected answer,
 expected answer type, verification eligibility, expected clarification or
 failure behaviour, and notes.
 
-## Verification
+## Runners
 
-All expected answers were independently computed using DuckDB and verified
-by `run_evaluation.py`:
+### Independent verification runner (`run_evaluation.py`)
 
+Validates case structure and independently recomputes a subset of answers
+using DuckDB to confirm expected values are correct:
+
+```bash
+cd evaluation
+python run_evaluation.py
 ```
-python evaluation/run_evaluation.py
-```
 
-The runner performs:
+This performs:
 1. **Structure validation** — every case has required fields and valid values
-2. **Independent recomputation** — a subset of answers is recomputed with
-   DuckDB and compared to the stored expected values
+2. **Independent recomputation** — a subset of answers is recomputed with DuckDB and compared to stored expected values
 
-All expected answers passed independent verification.
+### Pipeline execution runner (`evaluation_runner.py`)
 
-## Usage in Evaluation Runner (Prompt 33)
+Runs the full analysis pipeline against all 45 cases and produces a summary
+report. Supports two modes:
 
-The evaluation runner (Prompt 33) will:
-1. Load each case's dataset into the sandbox
-2. Send the question through the full analysis pipeline
-3. Compare the actual answer to the expected answer
-4. Report correctness, verification outcomes, clarification behaviour,
-   failures, timeouts, and retry counts
+```bash
+# Mocked mode (deterministic, no Gemini API key or Docker required)
+cd evaluation
+python evaluation_runner.py --mode mocked
 
-Results are stored under `evaluation/results/`.
+# Integration mode (real Gemini provider + Docker sandbox)
+python evaluation_runner.py --mode integration
+```
+
+Results are written to `evaluation/results/summary.json` and per-case raw
+outputs to `evaluation/results/raw/`.
 
 ## Data Sensitivity
 
 All datasets are synthetic and contain no real personal, financial,
 medical, or confidential information. Column names and values are
 fictional (e.g., "Widgets", "Doohickeys", "Alice Chen").
+
+## Known limitations
+
+- Mocked mode uses mock planner/sandbox/verification services; it does not exercise real Gemini or Docker.
+- Integration mode requires `GEMINI_API_KEY` and a running Docker daemon.
+- Expected answers were computed independently with DuckDB; they are fixtures, not live pipeline outputs.
