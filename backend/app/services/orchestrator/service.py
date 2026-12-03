@@ -60,6 +60,7 @@ from app.services.ai.planner import (
 )
 from app.services.ai.schemas import CodeGenerationResponse
 from app.services.ai.schemas import PlanResponse
+from app.services.orchestrator.response_composer import ResponseComposer
 from app.services.orchestrator.schemas import AnalysisRunResponse
 from app.services.sandbox.exceptions import (
     SandboxConfigurationError,
@@ -109,11 +110,13 @@ class OrchestratorService:
         code_generator: CodeGenerationService,
         sandbox_manager: SandboxManager,
         verification_service: VerificationService,
+        response_composer: ResponseComposer | None = None,
     ) -> None:
         self._planner = planner
         self._code_generator = code_generator
         self._sandbox_manager = sandbox_manager
         self._verification_service = verification_service
+        self._response_composer = response_composer or ResponseComposer()
 
     async def run_analysis(
         self,
@@ -439,6 +442,7 @@ class OrchestratorService:
                 # ── VERIFY ───────────────────────────────────────────
                 # Call verification service for eligible results
                 verification_status: str | None = None
+                verification_result_obj: VerificationResult | None = None
                 if code_response.verification_request.requested:
                     metrics = code_response.verification_request.metrics
                     metric_name = metrics[0] if metrics else "default"
@@ -451,17 +455,19 @@ class OrchestratorService:
                             tolerance=None,
                         )
                     )
+                    verification_result_obj = verification_result
                     verification_status = verification_result.comparison_status
 
                 # ── RESPOND ──────────────────────────────────────────
                 # Compose response only from actual execution output and
-                # verification evidence
-                answer = self._compose_answer(
+                # verification evidence using the dedicated composer.
+                answer = self._response_composer.compose(
                     question=question,
+                    schema=schema,
                     plan=plan,
-                    code_response=code_response,
+                    code_explanation=code_response.explanation,
                     sandbox_output=sandbox_output,
-                    verification_status=verification_status,
+                    verification_result=verification_result_obj,
                 )
 
                 # ── FINISH ───────────────────────────────────────────
@@ -563,38 +569,6 @@ class OrchestratorService:
         )
 
     # ── Internal helpers ─────────────────────────────────────────────
-
-    def _compose_answer(
-        self,
-        *,
-        question: str,
-        plan: PlanResponse,
-        code_response: CodeGenerationResponse,
-        sandbox_output: SandboxOutput,
-        verification_status: str | None,
-    ) -> str:
-        """Compose the final answer from actual execution output and
-        verification evidence. Only facts grounded in execution output
-        are included - no hallucinated content."""
-        parts: list[str] = []
-
-        # Explanation from the code generator (grounded in the plan)
-        parts.append(code_response.explanation)
-
-        # Actual result from sandbox execution
-        if sandbox_output.result is not None:
-            import json as _json
-
-            result_str = _json.dumps(
-                sandbox_output.result, indent=2, default=str
-            )
-            parts.append(f"\nResult:\n{result_str}")
-
-        # Verification status
-        if verification_status:
-            parts.append(f"\nVerification: {verification_status}")
-
-        return "\n".join(parts)
 
     async def _record_execution_log(
         self,
