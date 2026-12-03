@@ -1,5 +1,6 @@
 """Conversation service: create, list, message, and history management."""
 
+import json
 import uuid
 from typing import Optional
 
@@ -83,7 +84,7 @@ def add_message(
         conversation_id=conversation.id,
         role=role,
         content=content,
-        metadata_json=metadata_json,
+        metadata_json=json.dumps(metadata_json) if metadata_json else None,
     )
     db.add(message)
     db.flush()

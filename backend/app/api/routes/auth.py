@@ -43,7 +43,6 @@ def register(
     response: Response,
     user_in: UserCreate,
     db: Session = Depends(get_db),
-    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> TokenResponse:
     """Register a new user and return an access token.
 
@@ -78,7 +77,6 @@ def login(
     response: Response,
     user_in: UserLogin,
     db: Session = Depends(get_db),
-    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> TokenResponse:
     """Authenticate a user and return an access token.
 

@@ -44,7 +44,7 @@ def clear_csrf_cookie(response) -> None:
 
 def validate_csrf(
     request: Request,
-    csrf_cookie: Annotated[str | None, Cookie()] = None,
+    csrf_token: Annotated[str | None, Cookie()] = None,
 ) -> None:
     """Validate CSRF token for state-changing requests.
 
@@ -55,12 +55,12 @@ def validate_csrf(
         return
 
     header_token = request.headers.get("X-CSRF-Token")
-    if not header_token or not csrf_cookie:
+    if not header_token or not csrf_token:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="CSRF token missing",
         )
-    if not secrets.compare_digest(header_token, csrf_cookie):
+    if not secrets.compare_digest(header_token, csrf_token):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="CSRF token mismatch",
@@ -69,7 +69,7 @@ def validate_csrf(
 
 def require_csrf(
     request: Request,
-    csrf_cookie: Annotated[str | None, Cookie()] = None,
+    csrf_token: Annotated[str | None, Cookie()] = None,
 ) -> None:
     """Dependency that enforces CSRF validation on state-changing routes."""
-    validate_csrf(request, csrf_cookie)
+    validate_csrf(request, csrf_token)

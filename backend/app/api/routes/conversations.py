@@ -276,7 +276,7 @@ async def analyze(
     # Link the user message to the analysis run
     run_record = (
         db.query(AnalysisRun)
-        .filter_by(id=uuid.UUID(run_response["run_id"]))
+        .filter_by(id=run_response.run_id)
         .first()
     )
     if run_record is not None:
@@ -284,28 +284,28 @@ async def analyze(
         db.add(run_record)
 
     # Store the assistant response message
-    assistant_content = run_response.get("answer") or ""
+    assistant_content = run_response.answer or ""
     assistant_message = service.add_message(
         db,
         conversation,
         role="assistant",
         content=assistant_content,
         metadata_json={
-            "run_id": run_response["run_id"],
-            "status": run_response["status"],
-            "verification_status": run_response.get("verification_status"),
+            "run_id": str(run_response.run_id),
+            "status": run_response.status,
+            "verification_status": run_response.verification_status,
         },
     )
     db.commit()
     db.refresh(assistant_message)
 
     return {
-        "run_id": run_response["run_id"],
-        "status": run_response["status"],
-        "answer": run_response.get("answer"),
-        "verification_status": run_response.get("verification_status"),
-        "error_message": run_response.get("error_message"),
-        "attempt_count": run_response.get("attempt_count", 0),
-        "conversation_id": run_response.get("conversation_id"),
+        "run_id": str(run_response.run_id),
+        "status": run_response.status,
+        "answer": run_response.answer,
+        "verification_status": run_response.verification_status,
+        "error_message": run_response.error_message,
+        "attempt_count": run_response.attempt_count,
+        "conversation_id": str(run_response.conversation_id),
         "assistant_message_id": str(assistant_message.id),
     }
