@@ -167,7 +167,11 @@ export function ChartPanel({ spec }: ChartPanelProps) {
       <h3 className="text-sm font-semibold text-text mb-3">
         {spec.title}
       </h3>
-      <div className="h-[320px] w-full">
+      <div
+        className="h-[320px] w-full"
+        role="img"
+        aria-label={`Chart: ${spec.title}`}
+      >
         <Plot
           data={[trace]}
           layout={layout}

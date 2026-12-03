@@ -31,9 +31,13 @@ export function StatusIndicator({
               ? 'border-warning/30 text-warning bg-warning-soft'
               : 'border-border text-text-secondary bg-surface-muted'
       }`}
+      aria-label={label || config.label}
       title={label}
     >
-      <span className="mr-1.5">
+      <span
+        className="mr-1.5"
+        aria-hidden="true"
+      >
         {config.variant === 'success' ? '●' : config.variant === 'danger' ? '●' : '○'}
       </span>
       {label || config.label}

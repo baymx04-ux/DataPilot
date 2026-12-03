@@ -115,6 +115,7 @@ export function FileDropzone({
         }}
       >
         <input
+          id="csv-file-input"
           type="file"
           accept={accept}
           className="sr-only"

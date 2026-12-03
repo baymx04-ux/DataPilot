@@ -218,7 +218,7 @@ export default function Datasets() {
             <Button
               type="button"
               onClick={() => {
-                const input = document.querySelector('input[type="file"]') as HTMLInputElement | null
+                const input = document.getElementById('csv-file-input') as HTMLInputElement | null
                 input?.click()
               }}
             >
