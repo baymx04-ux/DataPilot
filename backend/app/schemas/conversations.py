@@ -36,3 +36,24 @@ class MessageRead(BaseModel):
     created_at: str
 
     model_config = {"from_attributes": True}
+
+
+class ConversationHistoryItem(BaseModel):
+    """Enriched conversation summary for the history page.
+
+    Includes dataset association, latest message preview, and analysis
+    run status so users can revisit completed analyses without rerunning.
+    """
+
+    id: str
+    dataset_id: str
+    dataset_name: str
+    title: str | None
+    latest_message_preview: str | None
+    latest_message_at: str | None
+    analysis_status: str | None
+    analysis_question: str | None
+    created_at: str
+    updated_at: str | None
+
+    model_config = {"from_attributes": True}

@@ -21,8 +21,10 @@ export {
 } from './datasets'
 export {
   conversationsApi,
+  conversationHistoryApi,
   type ConversationCreate,
   type ConversationRead,
+  type ConversationHistoryItem,
   type MessageCreate,
   type MessageRead,
   type AnalysisRunResult,

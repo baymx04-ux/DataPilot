@@ -38,6 +38,19 @@ export interface AnalysisRunResult {
   assistant_message_id: string
 }
 
+export interface ConversationHistoryItem {
+  id: string
+  dataset_id: string
+  dataset_name: string
+  title: string | null
+  latest_message_preview: string | null
+  latest_message_at: string | null
+  analysis_status: string | null
+  analysis_question: string | null
+  created_at: string
+  updated_at: string | null
+}
+
 export class ConversationError extends Error {
   constructor(message: string) {
     super(message)
@@ -86,6 +99,15 @@ export const conversationsApi = {
     const response = await api.post<AnalysisRunResult>(
       `/api/v1/conversations/${conversationId}/analyze`,
       payload
+    )
+    return response.data
+  },
+}
+
+export const conversationHistoryApi = {
+  list: async (): Promise<ConversationHistoryItem[]> => {
+    const response = await api.get<ConversationHistoryItem[]>(
+      '/api/v1/conversations/history'
     )
     return response.data
   },

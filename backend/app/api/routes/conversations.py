@@ -16,6 +16,7 @@ from app.services.conversations import service
 from app.services.orchestrator.service import OrchestratorService
 from app.schemas.conversations import (
     ConversationCreate,
+    ConversationHistoryItem,
     ConversationRead,
     MessageCreate,
     MessageRead,
@@ -85,6 +86,20 @@ def list_conversations(
         )
         for c in conversations
     ]
+
+
+@router.get("/history", response_model=list[ConversationHistoryItem])
+def list_conversation_history_endpoint(
+    current_user: Annotated[User, Depends(get_current_user)],
+    db: Session = Depends(get_db),
+) -> list[ConversationHistoryItem]:
+    """List conversations with enriched history data for the authenticated user.
+
+    Returns conversation title, dataset name, latest message preview,
+    and latest analysis run status so users can revisit completed analyses.
+    """
+    history_items = service.list_conversation_history(db, current_user.id)
+    return [ConversationHistoryItem(**item) for item in history_items]
 
 
 @router.get("/{conversation_id}/messages", response_model=list[MessageRead])

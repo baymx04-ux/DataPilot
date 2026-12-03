@@ -1,10 +1,12 @@
-"""Conversation service: create, list, and message management."""
+"""Conversation service: create, list, message, and history management."""
 
 import uuid
 from typing import Optional
 
+from sqlalchemy import func, desc
 from sqlalchemy.orm import Session
 
+from app.database.models.analysis_run import AnalysisRun
 from app.database.models.conversation import Conversation
 from app.database.models.dataset import Dataset
 from app.database.models.message import Message
@@ -99,3 +101,122 @@ def get_messages(
         .order_by(Message.created_at.asc())
         .all()
     )
+
+
+def list_conversation_history(
+    db: Session,
+    user_id: uuid.UUID,
+) -> list[dict]:
+    """List conversations with enriched history data for the given user.
+
+    Returns one item per conversation with:
+    - conversation id, title, timestamps
+    - dataset name (from joined Dataset table)
+    - latest message preview and timestamp (from joined Message table)
+    - latest analysis run status and question (from joined AnalysisRun table)
+
+    Ownership is enforced: only conversations belonging to the user are
+    returned, and datasets are also filtered by user ownership.
+    """
+    # Subquery for the latest message per conversation
+    latest_message_subq = (
+        db.query(
+            Message.conversation_id,
+            func.max(Message.created_at).label("max_created_at"),
+        )
+        .group_by(Message.conversation_id)
+        .subquery()
+    )
+
+    latest_message = (
+        db.query(
+            Message.conversation_id,
+            Message.content.label("latest_message_content"),
+            Message.created_at.label("latest_message_at"),
+        )
+        .join(
+            latest_message_subq,
+            (Message.conversation_id == latest_message_subq.c.conversation_id)
+            & (Message.created_at == latest_message_subq.c.max_created_at),
+        )
+        .subquery()
+    )
+
+    # Subquery for the latest analysis run per conversation
+    latest_analysis_subq = (
+        db.query(
+            AnalysisRun.conversation_id,
+            func.max(AnalysisRun.created_at).label("max_created_at"),
+        )
+        .group_by(AnalysisRun.conversation_id)
+        .subquery()
+    )
+
+    latest_analysis = (
+        db.query(
+            AnalysisRun.conversation_id,
+            AnalysisRun.status.label("analysis_status"),
+            AnalysisRun.question.label("analysis_question"),
+        )
+        .join(
+            latest_analysis_subq,
+            (
+                AnalysisRun.conversation_id == latest_analysis_subq.c.conversation_id
+            )
+            & (
+                AnalysisRun.created_at == latest_analysis_subq.c.max_created_at
+            ),
+        )
+        .subquery()
+    )
+
+    results = (
+        db.query(
+            Conversation.id,
+            Conversation.dataset_id,
+            Conversation.title,
+            Conversation.created_at,
+            Conversation.updated_at,
+            Dataset.name.label("dataset_name"),
+            latest_message.c.latest_message_content,
+            latest_message.c.latest_message_at,
+            latest_analysis.c.analysis_status,
+            latest_analysis.c.analysis_question,
+        )
+        .join(Dataset, Conversation.dataset_id == Dataset.id)
+        .outerjoin(latest_message, Conversation.id == latest_message.c.conversation_id)
+        .outerjoin(
+            latest_analysis, Conversation.id == latest_analysis.c.conversation_id
+        )
+        .filter(Conversation.user_id == user_id)
+        .filter(Dataset.user_id == user_id)
+        .order_by(Conversation.updated_at.desc().nullslast())
+        .all()
+    )
+
+    return [
+        {
+            "id": str(row.id),
+            "dataset_id": str(row.dataset_id),
+            "dataset_name": row.dataset_name,
+            "title": row.title,
+            "latest_message_preview": (
+                row.latest_message_content[:200] + "..."
+                if row.latest_message_content
+                and len(row.latest_message_content) > 200
+                else row.latest_message_content
+            ),
+            "latest_message_at": (
+                row.latest_message_at.isoformat()
+                if row.latest_message_at
+                else None
+            ),
+            "analysis_status": row.analysis_status,
+            "analysis_question": row.analysis_question,
+            "created_at": row.created_at.isoformat() if row.created_at else "",
+            "updated_at": (
+                row.updated_at.isoformat() if row.updated_at else None
+            ),
+        }
+        for row in results
+    ]
