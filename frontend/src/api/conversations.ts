@@ -27,6 +27,17 @@ export interface MessageRead {
   created_at: string
 }
 
+export interface AnalysisRunResult {
+  run_id: string
+  status: string
+  answer: string | null
+  verification_status: string | null
+  error_message: string | null
+  attempt_count: number
+  conversation_id: string
+  assistant_message_id: string
+}
+
 export class ConversationError extends Error {
   constructor(message: string) {
     super(message)
@@ -63,6 +74,17 @@ export const conversationsApi = {
   ): Promise<MessageRead> => {
     const response = await api.post<MessageRead>(
       `/api/v1/conversations/${conversationId}/messages`,
+      payload
+    )
+    return response.data
+  },
+
+  analyze: async (
+    conversationId: string,
+    payload: MessageCreate
+  ): Promise<AnalysisRunResult> => {
+    const response = await api.post<AnalysisRunResult>(
+      `/api/v1/conversations/${conversationId}/analyze`,
       payload
     )
     return response.data

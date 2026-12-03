@@ -12,7 +12,6 @@ import {
   type MessageRead,
 } from '../api/conversations'
 import {
-  devAnalysisResult,
   type DevAnalysisResult,
   DEV_FIXTURE_BANNER,
 } from '../api/analysisFixtures'
@@ -191,14 +190,16 @@ function ResultsCanvas({
         <h2 className="text-sm font-semibold text-text">Analysis results</h2>
       </div>
 
-      {/* Development fixture banner — clearly labelled, never mistaken for real data */}
-      <div
-        className="mb-4 p-3 rounded-md border border-warning bg-warning-soft text-warning text-xs"
-        role="status"
-        aria-live="polite"
-      >
-        {DEV_FIXTURE_BANNER}
-      </div>
+      {/* Development fixture banner — shown only when using labelled dev data */}
+      {result.devFixture && (
+        <div
+          className="mb-4 p-3 rounded-md border border-warning bg-warning-soft text-warning text-xs"
+          role="status"
+          aria-live="polite"
+        >
+          {DEV_FIXTURE_BANNER}
+        </div>
+      )}
 
       <div className="flex-1 space-y-4">
         {/* Direct answer */}
@@ -209,9 +210,9 @@ function ResultsCanvas({
         {/* Verification summary */}
         <VerificationSummary
           status={result.verificationStatus}
-          metricName={result.table.columns.join(', ')}
+          metricName={result.verificationStatus ? 'analysis metric' : null}
           explanation={result.verificationExplanation}
-          primaryValue={result.table.rows.map((r) => r[1]).join(', ')}
+          primaryValue={null}
           independentValue={null}
         />
 
@@ -443,16 +444,36 @@ export default function AnalysisWorkspace() {
         })
         setMessages((prev) => [...prev, userMessage])
 
-        // Simulate analysis processing delay (frontend-only, labelled fixture).
-        await new Promise((resolve) => setTimeout(resolve, 600))
+        // Trigger the real analysis pipeline via the backend.
+        const analysisResult = await conversationsApi.analyze(conv.id, {
+          role: 'user',
+          content: question,
+        })
 
-        // Use the labelled development fixture — real analysis API not yet built.
-        const fixture = devAnalysisResult(question)
-        setResult(fixture)
+        // Transform the backend analysis result into the UI result shape.
+        const result: DevAnalysisResult = {
+          devFixture: false,
+          question,
+          answer: analysisResult.answer ?? 'No answer returned.',
+          table: {
+            columns: [],
+            rows: [],
+          },
+          verificationStatus:
+            (analysisResult.verification_status ??
+              'not_applicable') as DevAnalysisResult['verificationStatus'],
+          verificationExplanation:
+            analysisResult.error_message ??
+            `Analysis ${analysisResult.status}. Run ID: ${analysisResult.run_id}`,
+          chartSpec: null,
+          methodDetails: null,
+        }
+        setResult(result)
 
+        // Add the assistant message.
         const assistantMessage = await conversationsApi.addMessage(conv.id, {
           role: 'assistant',
-          content: fixture.answer,
+          content: analysisResult.answer ?? 'No answer returned.',
         })
         setMessages((prev) => [...prev, assistantMessage])
       } catch (err) {

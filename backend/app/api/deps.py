@@ -1,4 +1,4 @@
-"""API dependencies: database session and current user."""
+"""API dependencies: database session, current user, and orchestrator."""
 
 from __future__ import annotations
 
@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Cookie, Depends, HTTPException, status
 
+from app.core.config import settings
 from app.core.security import verify_token
 from app.database.session import SessionLocal, get_db
 
@@ -55,3 +56,33 @@ def get_current_user(
             detail="User inactive",
         )
     return user
+
+
+def get_orchestrator():
+    """Build an OrchestratorService with all required sub-services.
+
+    Wires together: GeminiProvider → PlannerService + CodeGenerationService,
+    SandboxManager, VerificationService, ResponseComposer.
+    """
+    from app.services.ai.code_generator import CodeGenerationService
+    from app.services.ai.gemini_provider import GoogleGenaiProvider
+    from app.services.ai.planner import PlannerService
+    from app.services.orchestrator.response_composer import ResponseComposer
+    from app.services.orchestrator.service import OrchestratorService
+    from app.services.sandbox.manager import SandboxManager
+    from app.services.verification.service import VerificationService
+
+    provider = GoogleGenaiProvider()
+    planner = PlannerService(provider=provider)
+    code_generator = CodeGenerationService(provider=provider)
+    sandbox_manager = SandboxManager()
+    verification_service = VerificationService()
+    response_composer = ResponseComposer()
+
+    return OrchestratorService(
+        planner=planner,
+        code_generator=code_generator,
+        sandbox_manager=sandbox_manager,
+        verification_service=verification_service,
+        response_composer=response_composer,
+    )

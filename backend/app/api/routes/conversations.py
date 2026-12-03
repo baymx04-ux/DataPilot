@@ -1,4 +1,4 @@
-"""Conversation routes: create, list, and messages."""
+"""Conversation routes: create, list, messages, and analysis."""
 
 import uuid
 from typing import Annotated
@@ -6,17 +6,21 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, get_db
+from app.api.deps import get_current_user, get_db, get_orchestrator
+from app.database.models.analysis_run import AnalysisRun
 from app.database.models.conversation import Conversation
+from app.database.models.dataset import Dataset
 from app.database.models.message import Message
 from app.database.models.user import User
 from app.services.conversations import service
+from app.services.orchestrator.service import OrchestratorService
 from app.schemas.conversations import (
     ConversationCreate,
     ConversationRead,
     MessageCreate,
     MessageRead,
 )
+from app.services.orchestrator.schemas import AnalysisRunResponse
 
 router = APIRouter(prefix="/conversations", tags=["conversations"])
 
@@ -193,3 +197,96 @@ def add_message(
         metadata_json=message.metadata_json,
         created_at=message.created_at.isoformat() if message.created_at else "",
     )
+
+
+@router.post(
+    "/{conversation_id}/analyze",
+    response_model=dict,
+    status_code=200,
+)
+async def analyze(
+    current_user: Annotated[User, Depends(get_current_user)],
+    conversation_id: Annotated[uuid.UUID, Path(...)],
+    message_in: MessageCreate,
+    db: Session = Depends(get_db),
+    orchestrator: OrchestratorService = Depends(get_orchestrator),
+) -> dict:
+    """Ask a question: store user message, run the full analysis pipeline,
+    store the assistant response, and return the analysis result.
+
+    This is the single entry point for triggering a real analysis:
+    INSPECT → PLAN → GENERATE → VALIDATE → EXECUTE → OBSERVE → VERIFY →
+    RESPOND → FINISH.
+    """
+    conversation = service.get_conversation(db, current_user.id, conversation_id)
+    if conversation is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Conversation not found",
+        )
+
+    # Load the dataset for this conversation
+    dataset = (
+        db.query(Dataset)
+        .filter(Dataset.id == conversation.dataset_id)
+        .first()
+    )
+    if dataset is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Dataset not found",
+        )
+
+    # Store the user message
+    user_message = service.add_message(
+        db,
+        conversation,
+        role=message_in.role,
+        content=message_in.content,
+    )
+
+    # Run the full orchestrated analysis pipeline
+    run_response = await orchestrator.run_analysis(
+        db=db,
+        user=current_user,
+        dataset=dataset,
+        conversation=conversation,
+        question=message_in.content,
+    )
+
+    # Link the user message to the analysis run
+    run_record = (
+        db.query(AnalysisRun)
+        .filter_by(id=uuid.UUID(run_response["run_id"]))
+        .first()
+    )
+    if run_record is not None:
+        run_record.user_message_id = user_message.id
+        db.add(run_record)
+
+    # Store the assistant response message
+    assistant_content = run_response.get("answer") or ""
+    assistant_message = service.add_message(
+        db,
+        conversation,
+        role="assistant",
+        content=assistant_content,
+        metadata_json={
+            "run_id": run_response["run_id"],
+            "status": run_response["status"],
+            "verification_status": run_response.get("verification_status"),
+        },
+    )
+    db.commit()
+    db.refresh(assistant_message)
+
+    return {
+        "run_id": run_response["run_id"],
+        "status": run_response["status"],
+        "answer": run_response.get("answer"),
+        "verification_status": run_response.get("verification_status"),
+        "error_message": run_response.get("error_message"),
+        "attempt_count": run_response.get("attempt_count", 0),
+        "conversation_id": run_response.get("conversation_id"),
+        "assistant_message_id": str(assistant_message.id),
+    }

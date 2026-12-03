@@ -25,6 +25,7 @@ export {
   type ConversationRead,
   type MessageCreate,
   type MessageRead,
+  type AnalysisRunResult,
   ConversationError,
   handleConversationError,
 } from './conversations'
