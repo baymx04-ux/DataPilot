@@ -7,8 +7,8 @@
  * backend explicitly returns "verified".
  */
 
-import { StatusIndicator } from '../components/ui/status-indicator'
-import { Card } from '../components/ui/card'
+import { StatusIndicator } from '../../components/ui/status-indicator'
+import { Card } from '../../components/ui/card'
 
 interface VerificationSummaryProps {
   status: string | null

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Upload, BarChart3, Menu } from 'lucide-react'
-import { IconButton } from '../components/ui/button'
+import { IconButton } from '../../components/ui/button'
 
 interface TopBarProps {
   onMenuToggle: () => void

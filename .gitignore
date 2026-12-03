@@ -30,3 +30,6 @@ dist/
 # Local data
 data/
 uploads/
+
+# Generated evaluation outputs
+evaluation/results/

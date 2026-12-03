@@ -467,39 +467,6 @@ class VerificationService:
         """Verify column-level properties like null counts and uniqueness."""
         return None
 
-    def _verify_analysis_run(
-        self,
-        analysis_run: Any,
-        result: Any,
-    ) -> VerificationResult | None:
-        """Verify an analysis run result."""
-        # TODO: Implement analysis run verification
-        return None
-
-    def _verify_conversation(
-        self,
-        conversation: Any,
-        result: Any,
-    ) -> VerificationResult | None:
-        """Verify a conversation result."""
-        return None
-
-    def _verify_message(
-        self,
-        message: Any,
-        result: Any,
-    ) -> VerificationResult | None:
-        """Verify a message result."""
-        return None
-
-    def _verify_dataset(
-        self,
-        dataset: Dataset,
-        result: Any,
-    ) -> VerificationResult | None:
-        """Verify a dataset result."""
-        return None
-
     def _values_match(
         self,
         primary_value: Any,

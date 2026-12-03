@@ -19,7 +19,7 @@ export const DEV_FIXTURE_BANNER =
 
 export interface DevAnalysisResult {
   /** Always true so callers can distinguish fixtures from real results. */
-  devFixture: true
+  devFixture: boolean
   /** The question that produced this result. */
   question: string
   /** Plain-language answer composed from fixture data (not a real calculation). */
@@ -45,7 +45,7 @@ export interface DevAnalysisResult {
     x_column: string | null
     y_column: string | null
     data: Record<string, string | number | null>[]
-  }
+  } | null
   /** Optional method details for development testing only. */
   methodDetails?: {
     intent: string
@@ -54,7 +54,7 @@ export interface DevAnalysisResult {
     limitations: string[]
     steps: string[]
     requiredColumns: string[]
-  }
+  } | null
 }
 
 /**

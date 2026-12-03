@@ -12,7 +12,7 @@
 
 import { useMemo } from 'react'
 import Plot from 'react-plotly.js'
-import { Card } from '../components/ui/card'
+import { Card } from '../../components/ui/card'
 
 interface ChartDataPoint {
   [key: string]: string | number | boolean | null | undefined

@@ -8,7 +8,7 @@
 
 import { useState } from 'react'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { Card } from '../components/ui/card'
+import { Card } from '../../components/ui/card'
 
 interface MethodDetailsProps {
   assumptions?: string[]
