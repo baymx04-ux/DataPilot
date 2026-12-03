@@ -119,14 +119,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Page heading */}
-      <div>
-        <h1 className="text-2xl font-semibold text-text">Overview</h1>
-        <p className="text-text-muted">
-          Your datasets and recent analysis in one place.
-        </p>
-      </div>
-
       {/* Upload CSV primary action */}
       <Card>
         <div className="p-6">

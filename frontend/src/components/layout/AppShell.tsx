@@ -156,7 +156,18 @@ export default function AppShell() {
       </aside>
 
       <div className="flex flex-col flex-1 overflow-hidden">
-        <TopBar onMenuToggle={() => setSidebarOpen((prev) => !prev)} />
+        <TopBar
+          onMenuToggle={() => setSidebarOpen((prev) => !prev)}
+          pageTitle={location.pathname === '/datasets'
+            ? 'Datasets'
+            : location.pathname === '/history'
+              ? 'Analysis history'
+              : location.pathname === '/settings'
+                ? 'Settings'
+                : location.pathname === '/help'
+                  ? 'Help & documentation'
+                  : 'Overview'}
+        />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6">
           <Outlet />
         </main>

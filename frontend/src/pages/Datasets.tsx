@@ -88,13 +88,6 @@ export default function Datasets() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-text">Datasets</h1>
-        <p className="text-text-muted">
-          Upload and manage your CSV datasets.
-        </p>
-      </div>
-
       {uploadResult && (
         <Card className="p-4 rounded-md border border-border bg-success-soft">
           <div className="flex items-center gap-3">

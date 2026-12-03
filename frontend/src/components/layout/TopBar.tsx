@@ -4,9 +4,10 @@ import { IconButton } from '../../components/ui/button'
 
 interface TopBarProps {
   onMenuToggle: () => void
+  pageTitle?: string
 }
 
-export default function TopBar({ onMenuToggle }: TopBarProps) {
+export default function TopBar({ onMenuToggle, pageTitle }: TopBarProps) {
   return (
     <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface">
       <div className="flex items-center gap-3">
@@ -18,7 +19,9 @@ export default function TopBar({ onMenuToggle }: TopBarProps) {
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
         </IconButton>
-        <span className="text-sm font-semibold text-text">Overview</span>
+        {pageTitle && (
+          <span className="text-sm font-semibold text-text">{pageTitle}</span>
+        )}
       </div>
       <div className="flex items-center gap-3">
         <Link

@@ -5,6 +5,8 @@ import Datasets from './pages/Datasets'
 import DatasetDetail from './pages/DatasetDetail'
 import AnalysisWorkspace from './pages/AnalysisWorkspace'
 import History from './pages/History'
+import SettingsPage from './pages/Settings'
+import HelpDocumentationPage from './pages/HelpDocumentation'
 
 function App() {
   return (
@@ -21,6 +23,8 @@ function App() {
             element={<AnalysisWorkspace />}
           />
           <Route path="history" element={<History />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="help" element={<HelpDocumentationPage />} />
         </Route>
       </Routes>
     </BrowserRouter>
