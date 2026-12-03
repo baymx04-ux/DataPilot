@@ -12,6 +12,7 @@
 
 import { useMemo } from 'react'
 import Plot from 'react-plotly.js'
+import { Card } from '../components/ui/card'
 
 interface ChartDataPoint {
   [key: string]: string | number | boolean | null | undefined
@@ -163,7 +164,7 @@ export function ChartPanel({ spec }: ChartPanelProps) {
   }
 
   return (
-    <div className="border border-border rounded-md p-4 bg-surface mb-6">
+    <Card className="p-4 mb-6">
       <h3 className="text-sm font-semibold text-text mb-3">
         {spec.title}
       </h3>
@@ -193,7 +194,7 @@ export function ChartPanel({ spec }: ChartPanelProps) {
                 <th
                   key={col}
                   scope="col"
-                  className="pb-2 font-medium text-text-muted"
+                  className="pb-3 font-medium text-text-muted"
                 >
                   {col}
                 </th>
@@ -206,7 +207,7 @@ export function ChartPanel({ spec }: ChartPanelProps) {
                 {Object.values(row).map((cell, cellIdx) => (
                   <td
                     key={cellIdx}
-                    className="py-2 text-text max-w-[120px] truncate"
+                    className="py-3 text-text max-w-[120px] truncate"
                     title={String(cell ?? '')}
                   >
                     {cell === null || cell === undefined ? '—' : cell}
@@ -217,6 +218,6 @@ export function ChartPanel({ spec }: ChartPanelProps) {
           </tbody>
         </table>
       </div>
-    </div>
+    </Card>
   )
 }

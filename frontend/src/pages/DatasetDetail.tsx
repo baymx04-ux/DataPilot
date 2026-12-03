@@ -503,19 +503,19 @@ export default function DatasetDetail() {
           <span className="font-medium">{escapeHtml(dataset.name)}</span>?
         </p>
         <div className="px-6 py-3 flex justify-end space-x-2">
-          <button
+          <Button
+            variant="ghost"
             onClick={() => setDeleteOpen(false)}
-            className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-muted transition-colors"
           >
             Cancel
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="danger"
             onClick={handleDelete}
             disabled={deleting}
-            className="inline-flex items-center justify-center rounded-md border border-transparent bg-danger px-4 py-2 text-sm font-medium text-danger-soft hover:bg-danger-hover transition-colors disabled:opacity-50"
           >
             {deleting ? 'Deleting…' : 'Delete'}
-          </button>
+          </Button>
         </div>
       </Dialog>
     </div>

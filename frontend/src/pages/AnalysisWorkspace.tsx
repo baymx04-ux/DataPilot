@@ -203,7 +203,7 @@ function ResultsCanvas({
 
       <div className="flex-1 space-y-4">
         {/* Direct answer */}
-        <div className="prose prose-sm text-text max-w-none">
+        <div className="text-sm text-text leading-relaxed max-w-none">
           <p>{escapeHtml(result.answer)}</p>
         </div>
 
@@ -222,7 +222,7 @@ function ResultsCanvas({
         )}
 
         {/* Result table */}
-        <div className="border border-border rounded-md">
+        <Card className="p-0 mb-6">
           <div className="overflow-x-auto p-4">
             <table className="w-full text-left text-sm">
               <thead>
@@ -244,7 +244,7 @@ function ResultsCanvas({
                     {row.map((cell, cellIdx) => (
                       <td
                         key={cellIdx}
-                        className="py-2 text-text max-w-[150px] truncate"
+                        className="py-3 text-text max-w-[150px] truncate"
                         title={escapeHtml(cell)}
                       >
                         {escapeHtml(cell)}
@@ -255,7 +255,7 @@ function ResultsCanvas({
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
 
         {/* Method details — collapsible */}
         {result.methodDetails && (

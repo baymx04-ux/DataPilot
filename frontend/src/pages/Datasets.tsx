@@ -7,7 +7,7 @@ import {
   type UploadProgress,
 } from '../api/datasets'
 import { FileDropzone } from '../components/ui/file-dropzone'
-import { Button } from '../components/ui/button'
+import { Button, IconButton } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { EmptyDatasetState } from '../components/ui/empty-state'
 import { CloudUpload, FileText, CheckCircle2, AlertCircle } from 'lucide-react'
@@ -137,18 +137,16 @@ export default function Datasets() {
                     {fileSizeMB.toFixed(2)} MB • CSV
                   </p>
                 </div>
-                <button
-                  type="button"
+                <IconButton
                   onClick={() => {
                     setSelectedFile(null)
                     setError(null)
                     setUploadResult(null)
                   }}
-                  className="inline-flex items-center justify-center w-8 h-8 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
                   aria-label="Remove file"
                 >
                   <span className="w-4 h-4">×</span>
-                </button>
+                </IconButton>
               </div>
             </div>
           )}

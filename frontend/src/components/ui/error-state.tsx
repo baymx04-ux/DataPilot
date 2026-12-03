@@ -1,3 +1,4 @@
+import { Button } from './button'
 import { AlertTriangle, RefreshCw } from 'lucide-react'
 
 export interface ErrorStateProps {
@@ -30,14 +31,15 @@ export function ErrorState({
         </p>
       )}
       {onRetry && (
-        <button
+        <Button
           key="retry"
           onClick={onRetry}
-          className="mt-4 inline-flex items-center gap-1.5 rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-muted transition-colors"
+          variant="outline"
+          className="mt-4"
         >
-          <RefreshCw className="w-3 h-3" />
+          <RefreshCw className="w-3 h-3 mr-1.5" />
           {retryLabel}
-        </button>
+        </Button>
       )}
     </div>
   )

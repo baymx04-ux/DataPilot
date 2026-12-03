@@ -8,6 +8,7 @@
  */
 
 import { StatusIndicator } from '../components/ui/status-indicator'
+import { Card } from '../components/ui/card'
 
 interface VerificationSummaryProps {
   status: string | null
@@ -33,7 +34,7 @@ export function VerificationSummary({
     status === 'mismatch' || status === 'verification_error'
 
   return (
-    <div className="border border-border rounded-md p-4 mb-6 bg-surface">
+    <Card className="p-4 mb-6">
       <div className="flex items-start gap-3 mb-3">
         <StatusIndicator status={status as any} label={status} />
         <span className="ml-2 text-xs font-medium text-text-secondary">
@@ -71,7 +72,7 @@ export function VerificationSummary({
       {!isVerified && !isErrorOrMismatch && explanation && (
         <p className="text-xs text-text-muted">{explanation}</p>
       )}
-    </div>
+    </Card>
   )
 }
 
