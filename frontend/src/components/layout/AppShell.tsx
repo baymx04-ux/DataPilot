@@ -50,9 +50,11 @@ export default function AppShell() {
         aria-label="Main navigation"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border">
-          <span className="text-primary font-semibold tracking-tight">
-            DataPilot
-          </span>
+          <img
+            src="/logo/DataPilot_Logo.png"
+            alt="DataPilot"
+            className="h-8 w-auto"
+          />
           <IconButton
             variant="ghost"
             onClick={() => setSidebarOpen(false)}
@@ -109,9 +111,11 @@ export default function AppShell() {
       {/* Desktop sidebar */}
       <aside className="hidden md:flex w-60 border-r border-border bg-surface flex-shrink-0 z-10" aria-label="Main navigation">
         <div className="flex items-center gap-2 px-4 py-3 border-b border-border">
-          <span className="text-primary font-semibold tracking-tight">
-            DataPilot
-          </span>
+          <img
+            src="/logo/DataPilot_Logo.png"
+            alt="DataPilot"
+            className="h-8 w-auto"
+          />
         </div>
         <nav className="px-2 py-2 space-y-1">
           {navItems.map((item) => {
