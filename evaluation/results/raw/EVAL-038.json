@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-038",
+  "dataset": "website_visits.csv",
+  "category": "max",
+  "question": "What is the maximum number of visitors in a single record?",
+  "expected_answer": 1580,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the maximum number of visitors in a single record?\" The result is: 1580\n\nCompute max for website_visits.csv\n\nHow this was calculated:\nI used the column(s): visitors, page, traffic_source. These were confirmed present in your dataset. The analysis performed: Summarize one or more numeric columns. Steps taken:   1. Load dataset schema and profile   2. Execute aggregate analysis   3. Return result\n\nResult:\n1580\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The visitors column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.18,
+  "conversation_id": "0530353b-38b7-4560-8c8b-ee444631607b",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

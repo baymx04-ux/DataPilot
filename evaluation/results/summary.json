@@ -1,0 +1,93 @@
+{
+  "evaluation_id": "4d2f0c2a-a869-4b0e-af72-446337fc48f2",
+  "mode": "mocked",
+  "started_at": "2026-12-03T14:28:05.143728+00:00",
+  "completed_at": "2026-12-03T14:28:05.488991+00:00",
+  "total_cases": 45,
+  "passed": 45,
+  "failed": 0,
+  "pass_rate": 1.0,
+  "status_counts": {
+    "completed": 42,
+    "needs_clarification": 3
+  },
+  "verification_counts": {
+    "verified": 42,
+    "none": 3
+  },
+  "category_results": {
+    "row_count": {
+      "passed": 5,
+      "failed": 0,
+      "total": 5
+    },
+    "sum": {
+      "passed": 4,
+      "failed": 0,
+      "total": 4
+    },
+    "average": {
+      "passed": 4,
+      "failed": 0,
+      "total": 4
+    },
+    "min": {
+      "passed": 4,
+      "failed": 0,
+      "total": 4
+    },
+    "max": {
+      "passed": 5,
+      "failed": 0,
+      "total": 5
+    },
+    "grouping": {
+      "passed": 7,
+      "failed": 0,
+      "total": 7
+    },
+    "sorting_top_n": {
+      "passed": 3,
+      "failed": 0,
+      "total": 3
+    },
+    "filtering": {
+      "passed": 6,
+      "failed": 0,
+      "total": 6
+    },
+    "date_grouping": {
+      "passed": 1,
+      "failed": 0,
+      "total": 1
+    },
+    "categorical_summary": {
+      "passed": 3,
+      "failed": 0,
+      "total": 3
+    },
+    "ambiguous": {
+      "passed": 2,
+      "failed": 0,
+      "total": 2
+    },
+    "unanswerable": {
+      "passed": 1,
+      "failed": 0,
+      "total": 1
+    }
+  },
+  "duration_stats": {
+    "min_ms": 1.59,
+    "max_ms": 36.26,
+    "avg_ms": 2.95,
+    "total_ms": 132.63
+  },
+  "attempt_stats": {
+    "min": 0,
+    "max": 1,
+    "avg": 0.93,
+    "total": 42
+  },
+  "raw_results_dir": "/Users/junaidkanwar/Documents/GitHub/DataPilot/evaluation/results/raw"
+}

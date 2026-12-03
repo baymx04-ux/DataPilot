@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-029",
+  "dataset": "product_inventory.csv",
+  "category": "min",
+  "question": "What is the minimum stock quantity?",
+  "expected_answer": 30,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the minimum stock quantity?\" The result is: 30\n\nCompute min for product_inventory.csv\n\nHow this was calculated:\nI used the column(s): stock_quantity, category, product_name, unit_price. These were confirmed present in your dataset. The analysis performed: Summarize one or more numeric columns. Steps taken:   1. Load dataset schema and profile   2. Execute aggregate analysis   3. Return result\n\nResult:\n30\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The stock_quantity column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.03,
+  "conversation_id": "4e284f67-a246-4406-8824-5ac6406ab511",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

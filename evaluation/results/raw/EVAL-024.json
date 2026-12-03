@@ -1,0 +1,36 @@
+{
+  "case_id": "EVAL-024",
+  "dataset": "customer_survey.csv",
+  "category": "grouping",
+  "question": "What is the average satisfaction by age group?",
+  "expected_answer": [
+    [
+      "18-25",
+      3.6
+    ],
+    [
+      "26-35",
+      4.6
+    ],
+    [
+      "36-45",
+      3.2
+    ],
+    [
+      "46-55",
+      2.6
+    ]
+  ],
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the average satisfaction by age group?\" The result is: 4 item(s): 2 item(s): 18-25, 3.6, 2 item(s): 26-35, 4.6, 2 item(s): 36-45, 3.2, 2 item(s): 46-55, 2.6\n\nCompute grouping for customer_survey.csv\n\nHow this was calculated:\nI used the column(s): satisfaction_score, would_recommend, age_group, department. These were confirmed present in your dataset. The analysis performed: Group rows by a column and compute summaries. Steps taken:   1. Load dataset schema and profile   2. Execute group_by analysis   3. Return result\n\nResult:\n4 item(s): 2 item(s): 18-25, 3.6, 2 item(s): 26-35, 4.6, 2 item(s): 36-45, 3.2, 2 item(s): 46-55, 2.6\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The satisfaction_score column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 1.91,
+  "conversation_id": "033a5a18-d3b7-468b-9f74-6ac781809e07",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

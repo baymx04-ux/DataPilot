@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-041",
+  "dataset": "website_visits.csv",
+  "category": "filtering",
+  "question": "How many records have more than 1000 visitors?",
+  "expected_answer": 6,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"How many records have more than 1000 visitors?\" The result is: 6\n\nCompute filtering for website_visits.csv\n\nHow this was calculated:\nI used the column(s): visitors, page, traffic_source. These were confirmed present in your dataset. The analysis performed: Select rows matching a condition. Steps taken:   1. Load dataset schema and profile   2. Execute filter analysis   3. Return result\n\nResult:\n6\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The visitors column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.53,
+  "conversation_id": "5d4c1abe-920f-472a-9c69-0a6957a1f910",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

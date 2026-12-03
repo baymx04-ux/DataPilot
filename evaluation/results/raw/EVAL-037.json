@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-037",
+  "dataset": "website_visits.csv",
+  "category": "average",
+  "question": "What is the average number of visitors per page per day?",
+  "expected_answer": 732.0,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the average number of visitors per page per day?\" The result is: 732\n\nCompute average for website_visits.csv\n\nHow this was calculated:\nI used the column(s): visitors, page, traffic_source. These were confirmed present in your dataset. The analysis performed: Summarize one or more numeric columns. Steps taken:   1. Load dataset schema and profile   2. Execute aggregate analysis   3. Return result\n\nResult:\n732\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The visitors column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.43,
+  "conversation_id": "adabf241-6501-4530-9150-8926af6ea438",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

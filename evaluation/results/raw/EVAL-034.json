@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-034",
+  "dataset": "product_inventory.csv",
+  "category": "categorical_summary",
+  "question": "How many products are in the Electronics category?",
+  "expected_answer": 5,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"How many products are in the Electronics category?\" The result is: 5\n\nCompute categorical_summary for product_inventory.csv\n\nHow this was calculated:\nI used the column(s): stock_quantity, category, product_name, unit_price. These were confirmed present in your dataset. The analysis performed: Select rows matching a condition. Steps taken:   1. Load dataset schema and profile   2. Execute filter analysis   3. Return result\n\nResult:\n5\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The stock_quantity column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 1.9,
+  "conversation_id": "8b603726-6ab8-4f4f-bee6-24160f753131",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

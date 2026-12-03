@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-023",
+  "dataset": "customer_survey.csv",
+  "category": "filtering",
+  "question": "How many respondents would recommend?",
+  "expected_answer": 13,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"How many respondents would recommend?\" The result is: 13\n\nCompute filtering for customer_survey.csv\n\nHow this was calculated:\nI used the column(s): satisfaction_score, would_recommend, age_group, department. These were confirmed present in your dataset. The analysis performed: Select rows matching a condition. Steps taken:   1. Load dataset schema and profile   2. Execute filter analysis   3. Return result\n\nResult:\n13\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The satisfaction_score column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 1.9,
+  "conversation_id": "78e48ed0-5059-407c-85a7-33171788ff5f",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

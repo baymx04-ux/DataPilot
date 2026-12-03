@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-022",
+  "dataset": "customer_survey.csv",
+  "category": "max",
+  "question": "What is the maximum satisfaction score?",
+  "expected_answer": 5,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the maximum satisfaction score?\" The result is: 5\n\nCompute max for customer_survey.csv\n\nHow this was calculated:\nI used the column(s): satisfaction_score, would_recommend, age_group, department. These were confirmed present in your dataset. The analysis performed: Summarize one or more numeric columns. Steps taken:   1. Load dataset schema and profile   2. Execute aggregate analysis   3. Return result\n\nResult:\n5\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The satisfaction_score column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.79,
+  "conversation_id": "645fdf39-b9ae-4868-9cbc-2c8fea916b4e",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

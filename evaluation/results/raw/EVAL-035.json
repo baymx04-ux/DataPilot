@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-035",
+  "dataset": "website_visits.csv",
+  "category": "row_count",
+  "question": "How many website visit records are there?",
+  "expected_answer": 20,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"How many website visit records are there?\" The result is: 20\n\nCompute row_count for website_visits.csv\n\nHow this was calculated:\nI used the column(s): visitors, page, traffic_source. These were confirmed present in your dataset. The analysis performed: Compute summary statistics. Steps taken:   1. Load dataset schema and profile   2. Execute descriptive_statistics analysis   3. Return result\n\nResult:\n20\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The visitors column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.97,
+  "conversation_id": "c9288f7f-1f8b-4a4f-90b9-8be5b633f5c6",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

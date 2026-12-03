@@ -1,0 +1,32 @@
+{
+  "case_id": "EVAL-032",
+  "dataset": "product_inventory.csv",
+  "category": "grouping",
+  "question": "What is the inventory value by category?",
+  "expected_answer": [
+    [
+      "Electronics",
+      21146.3
+    ],
+    [
+      "Kitchen",
+      4497.0
+    ],
+    [
+      "Office Supplies",
+      18866.4
+    ]
+  ],
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the inventory value by category?\" The result is: 3 item(s): 2 item(s): Electronics, 21146.3, 2 item(s): Kitchen, 4497, 2 item(s): Office Supplies, 18866.4\n\nCompute grouping for product_inventory.csv\n\nHow this was calculated:\nI used the column(s): stock_quantity, category, product_name, unit_price. These were confirmed present in your dataset. The analysis performed: Group rows by a column and compute summaries. Steps taken:   1. Load dataset schema and profile   2. Execute group_by analysis   3. Return result\n\nResult:\n3 item(s): 2 item(s): Electronics, 21146.3, 2 item(s): Kitchen, 4497, 2 item(s): Office Supplies, 18866.4\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The stock_quantity column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.1,
+  "conversation_id": "7a44b9da-962b-4901-87b4-999cac1fed86",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

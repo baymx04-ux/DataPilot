@@ -1,0 +1,36 @@
+{
+  "case_id": "EVAL-039",
+  "dataset": "website_visits.csv",
+  "category": "grouping",
+  "question": "What is the total visitors by page?",
+  "expected_answer": [
+    [
+      "Contact",
+      1040
+    ],
+    [
+      "Home",
+      6740
+    ],
+    [
+      "Pricing",
+      2230
+    ],
+    [
+      "Products",
+      4630
+    ]
+  ],
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"What is the total visitors by page?\" The result is: 4 item(s): 2 item(s): Contact, 1040, 2 item(s): Home, 6740, 2 item(s): Pricing, 2230, 2 item(s): Products, 4630\n\nCompute grouping for website_visits.csv\n\nHow this was calculated:\nI used the column(s): visitors, page, traffic_source. These were confirmed present in your dataset. The analysis performed: Group rows by a column and compute summaries. Steps taken:   1. Load dataset schema and profile   2. Execute group_by analysis   3. Return result\n\nResult:\n4 item(s): 2 item(s): Contact, 1040, 2 item(s): Home, 6740, 2 item(s): Pricing, 2230, 2 item(s): Products, 4630\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The visitors column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.81,
+  "conversation_id": "6950715c-aaa5-4c3d-9e14-c6f0a9255335",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}

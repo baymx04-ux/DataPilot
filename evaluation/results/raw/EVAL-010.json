@@ -1,0 +1,19 @@
+{
+  "case_id": "EVAL-010",
+  "dataset": "retail_sales.csv",
+  "category": "categorical_summary",
+  "question": "How many sales are in the Enterprise customer segment?",
+  "expected_answer": 10,
+  "status": "completed",
+  "answer": "Based on your dataset, here is the answer to: \"How many sales are in the Enterprise customer segment?\" The result is: 10\n\nCompute categorical_summary for retail_sales.csv\n\nHow this was calculated:\nI used the column(s): customer_segment. These were confirmed present in your dataset. The analysis performed: Select rows matching a condition. Steps taken:   1. Load dataset schema and profile   2. Execute filter analysis   3. Return result\n\nResult:\n10\n\nVerification:\nIndependent verification (default): verified. An independent calculation using DuckDB matched the sandbox result within the defined tolerance.\n\nAssumptions and limitations:\nAssumptions made during planning:   - The customer_segment column(s) contain valid data Limitation: Only the columns identified in the plan were used; other columns in the dataset were not analyzed.",
+  "verification_status": "verified",
+  "error_message": null,
+  "attempt_count": 1,
+  "duration_ms": 2.18,
+  "conversation_id": "169c2087-175d-4ae9-9404-fec460fb4d43",
+  "match": true,
+  "status_expected": "completed",
+  "status_match": true,
+  "answer_match": true,
+  "raw_exception": null
+}
