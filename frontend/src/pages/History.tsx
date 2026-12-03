@@ -72,15 +72,6 @@ export default function History() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-text mb-1">
-          Analysis history
-        </h1>
-        <p className="text-text-muted">
-          Revisit previous conversations and their analysis results.
-        </p>
-      </div>
-
       {loading && (
         <div className="flex items-center justify-center py-16">
           <p className="text-text-muted">Loading history…</p>

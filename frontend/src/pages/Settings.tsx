@@ -3,13 +3,6 @@ import { Card } from '../components/ui/card'
 export default function SettingsPage() {
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold text-text">Settings</h1>
-        <p className="text-text-muted">
-          Configure your DataPilot preferences.
-        </p>
-      </div>
-
       <Card>
         <div className="p-6">
           <h2 className="text-sm font-semibold text-text mb-4">Application</h2>
