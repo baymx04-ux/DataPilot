@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { X, LayoutDashboard, Database, Clock, Settings, HelpCircle } from 'lucide-react'
 import TopBar from './TopBar'
+import { IconButton } from '../ui/button'
 
 const ICONS: Record<string, React.ElementType> = {
   LayoutDashboard,
@@ -52,14 +53,14 @@ export default function AppShell() {
           <span className="text-primary font-semibold tracking-tight">
             DataPilot
           </span>
-          <button
+          <IconButton
+            variant="ghost"
             onClick={() => setSidebarOpen(false)}
             aria-expanded={!sidebarOpen}
             aria-controls="mobile-sidebar"
-            className="inline-flex items-center justify-center w-8 h-8 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
         <nav className="px-2 py-2 space-y-1">
           {navItems.map((item) => {

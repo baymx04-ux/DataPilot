@@ -523,8 +523,11 @@ export default function AnalysisWorkspace() {
           <ResultsCanvas
             result={result}
             loading={sending && !result}
-            error={sending ? null : null}
-            onRetry={() => {}}
+            error={error}
+            onRetry={() => {
+              loadDataset()
+              loadConversation()
+            }}
           />
         </div>
 

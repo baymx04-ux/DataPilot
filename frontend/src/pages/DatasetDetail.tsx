@@ -398,25 +398,25 @@ export default function DatasetDetail() {
               )}
               {hasData && (
                 <div className="mt-4 flex items-center justify-between">
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => handlePreviewPageChange(Math.max(1, previewPage - 1))}
                     disabled={previewPage <= 1}
-                    className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
                   >
                     Previous
-                  </button>
+                  </Button>
                   <span className="text-xs text-text-muted">
                     Page {previewPage}
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    variant="outline"
+                    size="sm"
                     onClick={() => handlePreviewPageChange(previewPage + 1)}
                     disabled={preview.rows.length < 25}
-                    className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-text hover:bg-surface-muted transition-colors disabled:opacity-50 disabled:pointer-events-none"
                   >
                     Next
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>

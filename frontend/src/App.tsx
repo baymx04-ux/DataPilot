@@ -1,4 +1,4 @@
-import { Navigate, Routes, Route } from 'react-router-dom'
+import { Navigate, Routes, Route, BrowserRouter } from 'react-router-dom'
 import AppShell from './components/layout/AppShell'
 import Dashboard from './pages/Dashboard'
 import Datasets from './pages/Datasets'
@@ -8,20 +8,22 @@ import History from './pages/History'
 
 function App() {
   return (
-    <Routes>
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      <Route element={<AppShell />}>
-        <Route index element={<Dashboard />} />
-        <Route path="dashboard" element={<Dashboard />} />
-        <Route path="datasets" element={<Datasets />} />
-        <Route path="datasets/:datasetId" element={<DatasetDetail />} />
-        <Route
-          path="datasets/:datasetId/analysis"
-          element={<AnalysisWorkspace />}
-        />
-        <Route path="history" element={<History />} />
-      </Route>
-    </Routes>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route element={<AppShell />}>
+          <Route index element={<Dashboard />} />
+          <Route path="dashboard" element={<Dashboard />} />
+          <Route path="datasets" element={<Datasets />} />
+          <Route path="datasets/:datasetId" element={<DatasetDetail />} />
+          <Route
+            path="datasets/:datasetId/analysis"
+            element={<AnalysisWorkspace />}
+          />
+          <Route path="history" element={<History />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   )
 }
 

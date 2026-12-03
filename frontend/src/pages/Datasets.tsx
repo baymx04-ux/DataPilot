@@ -215,10 +215,7 @@ export default function Datasets() {
           action={
             <Button
               type="button"
-              onClick={() => {
-                const input = document.getElementById('csv-file-input') as HTMLInputElement | null
-                input?.click()
-              }}
+              onClick={() => setSelectedFile(null)}
             >
               <CloudUpload className="w-4 h-4 mr-2" />
               Upload a CSV

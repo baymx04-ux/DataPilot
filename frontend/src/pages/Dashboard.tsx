@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from 'react'
+import { useState, useCallback, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   datasetsApi,
@@ -15,6 +15,7 @@ import { EmptyDatasetState } from '../components/ui/empty-state'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
 import { Database, Clock } from 'lucide-react'
+import { FileDropzone } from '../components/ui/file-dropzone'
 
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString(undefined, {
@@ -41,7 +42,7 @@ export default function Dashboard() {
   const [uploading, setUploading] = useState(false)
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [uploadSuccess, setUploadSuccess] = useState<string | null>(null)
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
@@ -64,18 +65,21 @@ export default function Dashboard() {
   useEffect(() => {
     loadData()
   }, [loadData])
+  const handleFileSelected = useCallback((file: File) => {
+    setSelectedFile(file)
+    setUploadError(null)
+    setUploadSuccess(null)
+  }, [])
 
-  const handleUpload = async (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    const file = formData.get('file') as File | null
-    if (!file) return
+  const handleUpload = useCallback(async () => {
+    if (!selectedFile) return
+    if (uploading) return
 
     setUploading(true)
     setUploadError(null)
     setUploadSuccess(null)
     try {
-      await datasetsApi.upload(file)
+      await datasetsApi.upload(selectedFile)
       setUploadSuccess('Uploaded successfully')
       await loadData()
     } catch (err) {
@@ -83,7 +87,7 @@ export default function Dashboard() {
     } finally {
       setUploading(false)
     }
-  }
+  }, [selectedFile, uploading])
 
   const datasetCount = datasets?.length ?? 0
   const analysisCount = conversations?.length ?? 0
@@ -133,29 +137,31 @@ export default function Dashboard() {
                 Upload a CSV file to start analysing your data.
               </p>
             </div>
-            <form onSubmit={handleUpload} className="flex items-end gap-2">
-              <input
-                id="dataset-file-input"
-                type="file"
-                name="file"
-                accept=".csv"
-                required
-                className="block w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-primary-soft hover:file:bg-primary-hover"
-              />
-              <Button type="submit" disabled={uploading}>
-                {uploading ? 'Uploading…' : 'Upload CSV'}
-              </Button>
-              {uploadError && (
-                <p className="mt-2 text-xs text-danger">
-                  {uploadError}
-                </p>
-              )}
-              {uploadSuccess && (
-                <p className="mt-2 text-xs text-success">
-                  {uploadSuccess}
-                </p>
-              )}
-            </form>
+            <FileDropzone
+              onFileSelected={handleFileSelected}
+              disabled={uploading}
+            />
+            {selectedFile && (
+              <div className="mt-4 flex items-center gap-2">
+                <Button
+                  type="button"
+                  onClick={handleUpload}
+                  disabled={uploading}
+                >
+                  {uploading ? 'Uploading…' : 'Start upload'}
+                </Button>
+              </div>
+            )}
+            {uploadError && (
+              <p className="mt-2 text-xs text-danger">
+                {uploadError}
+              </p>
+            )}
+            {uploadSuccess && (
+              <p className="mt-2 text-xs text-success">
+                {uploadSuccess}
+              </p>
+            )}
           </div>
         </div>
       </Card>
@@ -306,10 +312,11 @@ export default function Dashboard() {
       {!hasData && (
         <EmptyDatasetState
           action={
-            <Button type="button" onClick={() => {
-              fileInputRef.current?.click()
-            }}
-            disabled={uploading}>
+            <Button
+              type="button"
+              onClick={() => setSelectedFile(null)}
+              disabled={uploading}
+            >
               {uploading ? 'Uploading…' : 'Upload a CSV'}
             </Button>
           }

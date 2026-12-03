@@ -1,5 +1,6 @@
 import * as React from 'react'
 import * as DialogPrimitive from '@radix-ui/react-dialog'
+import { Button } from './button'
 
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
@@ -54,12 +55,12 @@ export function Dialog({
         )}
         <div className="p-6">{children}</div>
         <div className="px-6 py-3 flex justify-end space-x-2">
-          <button
+          <Button
+            variant="ghost"
             onClick={() => onOpenChange(false)}
-            className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-text hover:bg-surface-muted transition-colors"
           >
             Cancel
-          </button>
+          </Button>
         </div>
       </DialogContent>
     </DialogPrimitive.Root>
