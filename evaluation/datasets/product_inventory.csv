@@ -1,0 +1,16 @@
+product_id,product_name,category,stock_quantity,reorder_level,unit_price,supplier
+P001,Wireless Mouse,Electronics,150,20,29.99,TechSupply Co
+P002,Mechanical Keyboard,Electronics,85,15,89.99,KeyMakers Inc
+P003,Desk Lamp,Office Supplies,200,30,24.50,BrightLights Ltd
+P004,Notebook,Office Supplies,500,50,4.99,PaperWorks
+P005,Stapler,Office Supplies,120,25,12.99,OfficeGear
+P006,Monitor Stand,Electronics,45,10,39.99,ErgoDesk
+P007,Webcam,Electronics,60,12,59.99,CamPro
+P008,External Hard Drive,Electronics,30,5,119.99,DataSafe
+P009,Coffee Mug,Kitchen,300,40,14.99,HomeGoods
+P010,Desk Organizer,Office Supplies,90,20,19.99,TidySpace
+P011,Blue Pen,Office Supplies,1000,100,1.99,PenWorld
+P012,Red Pen,Office Supplies,800,100,1.99,PenWorld
+P013,Black Pen,Office Supplies,1200,100,1.99,PenWorld
+P014,Sticky Notes,Office Supplies,400,60,3.49,PaperWorks
+P015,File Folder,Office Supplies,250,40,2.99,FileMasters

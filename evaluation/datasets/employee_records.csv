@@ -1,0 +1,16 @@
+employee_id,name,department,salary,hire_date,status,performance_rating
+101,Alice Chen,Engineering,95000,2021-03-15,active,4.5
+102,Bob Martinez,Engineering,87000,2020-07-22,active,3.8
+103,Catherine Lee,Marketing,72000,2022-01-10,active,4.2
+104,David Kim,Sales,68000,2021-11-03,active,4.0
+105,Eve Wang,Engineering,91000,2019-05-08,active,4.7
+106,Frank O'Brien,Marketing,75000,2020-09-14,active,3.9
+107,Grace Liu,Sales,66000,2022-04-20,active,4.1
+108,Henry Ford,Engineering,99000,2018-12-01,active,4.3
+109,Irene Zhang,Marketing,73000,2021-06-18,active,4.0
+110,Jack Thompson,Sales,69000,2020-02-28,active,4.4
+111,Karen Smith,HR,61000,2023-01-12,active,3.7
+112,Larry Brown,HR,59000,2023-03-05,active,3.5
+113,Maria Garcia,Finance,82000,2019-10-29,active,4.6
+114,Nathan Patel,Finance,78000,2020-08-17,active,4.1
+115,Olivia Jones,HR,60000,2022-11-30,active,3.8
