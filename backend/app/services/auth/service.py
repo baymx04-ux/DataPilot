@@ -1,5 +1,7 @@
 """Authentication service: user registration and login."""
 
+from __future__ import annotations
+
 from uuid import uuid4
 
 from sqlalchemy.orm import Session

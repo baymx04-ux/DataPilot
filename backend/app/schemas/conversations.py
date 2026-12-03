@@ -1,5 +1,7 @@
 """Pydantic schemas for conversations and messages."""
 
+from __future__ import annotations
+
 from typing import Any
 
 from pydantic import BaseModel, Field

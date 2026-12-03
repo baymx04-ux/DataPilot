@@ -124,8 +124,8 @@ class VerificationService:
                 df=df,
                 metric_name=metric_name,
                 primary_value=primary_value,
-                rel_tol=rel_tol,
-                abs_tol=abs_tol,
+                rel_tol=relative_tol,
+                abs_tol=absolute_tol,
             )
         except Exception as exc:
             logger.warning("Verification failed: %s", exc)
@@ -201,15 +201,17 @@ class VerificationService:
     ) -> VerificationResult | None:
         """Try all verification strategies and return the first match."""
         try:
-            columns_info = df.describe().fetchall()
+            desc = df.description
         except Exception:
             return None
 
-        if not columns_info:
+        if not desc:
             return None
 
-        column_names = [row[0] for row in columns_info]
-        column_types = {row[0]: row[1] for row in columns_info}
+        duckdb.register("df", df)
+
+        column_names = [row[0] for row in desc]
+        column_types = {row[0]: str(row[1]) for row in desc}
 
         numeric_types = {
             "BIGINT",
@@ -233,7 +235,7 @@ class VerificationService:
                 metric_candidate = f"{agg_func}_{col}".lower()
                 if metric_name == metric_candidate:
                     try:
-                        result = df.query(
+                        result = duckdb.sql(
                             f"SELECT {agg_func}({col}) FROM df"
                         ).fetchone()[0]
                         if self._values_match(
@@ -287,7 +289,7 @@ class VerificationService:
         # Try count (row count)
         if metric_name == "count":
             try:
-                result = df.query("SELECT COUNT(*) FROM df").fetchone()[0]
+                result = duckdb.sql("SELECT COUNT(*) FROM df").fetchone()[0]
                 if self._values_match(
                     primary_value, result, rel_tol, abs_tol
                 ):
@@ -331,15 +333,15 @@ class VerificationService:
                             f"primary value ({primary_value})."
                         ),
                     )
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
         # Try null counts
         for col in column_names:
             metric_candidate = f"null_count_{col}".lower()
             if metric_name == metric_candidate:
                 try:
-                    result = df.query(
+                    result = duckdb.sql(
                         f"SELECT COUNT(*) FROM df WHERE {col} IS NULL"
                     ).fetchone()[0]
                     if self._values_match(
@@ -393,9 +395,11 @@ class VerificationService:
         # Try duplicate row count
         if metric_name == "duplicate_rows":
             try:
-                result = df.query(
-                    "SELECT COUNT(*) - COUNT(DISTINCT *) FROM df"
+                total = duckdb.sql("SELECT COUNT(*) FROM df").fetchone()[0]
+                distinct = duckdb.sql(
+                    "SELECT COUNT(*) FROM (SELECT DISTINCT * FROM df)"
                 ).fetchone()[0]
+                result = total - distinct
                 if self._values_match(
                     primary_value, result, rel_tol, abs_tol
                 ):
@@ -440,8 +444,8 @@ class VerificationService:
                             f"({primary_value})."
                         ),
                     )
-                except Exception:
-                    pass
+            except Exception:
+                pass
 
         return None
 
@@ -495,6 +499,28 @@ class VerificationService:
     ) -> VerificationResult | None:
         """Verify a dataset result."""
         return None
+
+    def _values_match(
+        self,
+        primary_value: Any,
+        independent_value: Any,
+        rel_tol: float,
+        abs_tol: float,
+    ) -> bool:
+        """Compare primary and independent values with tolerance."""
+        if primary_value is None and independent_value is None:
+            return True
+        if primary_value is None or independent_value is None:
+            return False
+        if isinstance(primary_value, bool) or isinstance(independent_value, bool):
+            return primary_value == independent_value
+        if isinstance(primary_value, (int, float)) and isinstance(
+            independent_value, (int, float)
+        ):
+            return abs(primary_value - independent_value) <= max(
+                rel_tol * abs(independent_value), abs_tol
+            )
+        return primary_value == independent_value
 
     def _serialize_value(self, value: Any) -> Any:
         """Serialize a value for JSON storage."""

@@ -1,5 +1,7 @@
 """Analysis routes: run status, generated code, and verification results."""
 
+from __future__ import annotations
+
 import uuid
 from typing import Annotated
 

@@ -5,6 +5,8 @@ quota is consumed. They exercise the provider interface and the concrete
 google-genai implementation.
 """
 
+from __future__ import annotations
+
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest

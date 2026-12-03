@@ -1,5 +1,7 @@
 """Pydantic schemas for dataset upload and responses."""
 
+from __future__ import annotations
+
 from typing import Any
 
 from pydantic import BaseModel, Field

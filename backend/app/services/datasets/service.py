@@ -1,5 +1,7 @@
 """CSV upload validation and dataset storage service."""
 
+from __future__ import annotations
+
 import csv
 import hashlib
 import io

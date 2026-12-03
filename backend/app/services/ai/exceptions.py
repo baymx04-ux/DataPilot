@@ -1,6 +1,8 @@
 """Exceptions raised by the Gemini provider layer and the code-generation
 layer."""
 
+from __future__ import annotations
+
 
 class GeminiProviderError(Exception):
     """Base exception for Gemini provider errors."""

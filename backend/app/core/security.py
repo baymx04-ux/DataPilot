@@ -1,5 +1,7 @@
 """Security utilities: password hashing and JWT token handling."""
 
+from __future__ import annotations
+
 from datetime import datetime, timedelta, timezone
 
 import jwt

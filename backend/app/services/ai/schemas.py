@@ -10,7 +10,8 @@ contracts documented in IMPLEMENTATION_PLAN.md Sections 9.2 and 9.4.
 from __future__ import annotations
 
 from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Literal, Self
+from typing import Literal
+from typing_extensions import Self
 
 
 class PlanResponse(BaseModel):
