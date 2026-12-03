@@ -2,7 +2,6 @@ import { useState, useCallback, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import {
   datasetsApi,
-  handleDatasetError,
   type DatasetListItem,
 } from '../api/datasets'
 import {
@@ -14,8 +13,8 @@ import { Card } from '../components/ui/card'
 import { EmptyDatasetState } from '../components/ui/empty-state'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
-import { Database, Clock } from 'lucide-react'
-import { FileDropzone } from '../components/ui/file-dropzone'
+import { Database, Clock, CloudUpload } from 'lucide-react'
+import { UploadCSV } from '../components/upload/UploadCSV'
 
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString(undefined, {
@@ -36,19 +35,16 @@ function truncateId(id: string): string {
 
 export default function Dashboard() {
   const [datasets, setDatasets] = useState<DatasetListItem[] | null>(null)
-  const [conversations, setConversations] = useState<ConversationRead[] | null>(null)
+  const [conversations, setConversations] = useState<ConversationRead[] | null>(
+    null
+  )
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
-  const [uploadSuccess, setUploadSuccess] = useState<string | null>(null)
-  const [selectedFile, setSelectedFile] = useState<File | null>(null)
 
   const loadData = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      // async-parallel: fetch independent resources concurrently
       const [datasetsResponse, conversationsList] = await Promise.all([
         datasetsApi.list(),
         conversationsApi.list(),
@@ -65,29 +61,10 @@ export default function Dashboard() {
   useEffect(() => {
     loadData()
   }, [loadData])
-  const handleFileSelected = useCallback((file: File) => {
-    setSelectedFile(file)
-    setUploadError(null)
-    setUploadSuccess(null)
-  }, [])
 
-  const handleUpload = useCallback(async () => {
-    if (!selectedFile) return
-    if (uploading) return
-
-    setUploading(true)
-    setUploadError(null)
-    setUploadSuccess(null)
-    try {
-      await datasetsApi.upload(selectedFile)
-      setUploadSuccess('Uploaded successfully')
-      await loadData()
-    } catch (err) {
-      setUploadError(handleDatasetError(err).message)
-    } finally {
-      setUploading(false)
-    }
-  }, [selectedFile, uploading])
+  const handleUploadSuccess = useCallback(() => {
+    loadData()
+  }, [loadData])
 
   const datasetCount = datasets?.length ?? 0
   const analysisCount = conversations?.length ?? 0
@@ -110,8 +87,7 @@ export default function Dashboard() {
     return (
       <ErrorState
         title="Unable to load dashboard"
-        description="Please check your connection and try again."
-        error={error}
+        description={error}
         onRetry={loadData}
       />
     )
@@ -129,31 +105,7 @@ export default function Dashboard() {
                 Upload a CSV file to start analysing your data.
               </p>
             </div>
-            <FileDropzone
-              onFileSelected={handleFileSelected}
-              disabled={uploading}
-            />
-            {selectedFile && (
-              <div className="mt-4 flex items-center gap-2">
-                <Button
-                  type="button"
-                  onClick={handleUpload}
-                  disabled={uploading}
-                >
-                  {uploading ? 'Uploading…' : 'Start upload'}
-                </Button>
-              </div>
-            )}
-            {uploadError && (
-              <p className="mt-2 text-xs text-danger">
-                {uploadError}
-              </p>
-            )}
-            {uploadSuccess && (
-              <p className="mt-2 text-xs text-success">
-                {uploadSuccess}
-              </p>
-            )}
+            <UploadCSV maxSizeMB={25} onSuccess={handleUploadSuccess} />
           </div>
         </div>
       </Card>
@@ -202,10 +154,7 @@ export default function Dashboard() {
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr>
-                      <th
-                        scope="col"
-                        className="pb-2 font-medium text-text-muted"
-                      >
+                      <th scope="col" className="pb-2 font-medium text-text-muted">
                         Name
                       </th>
                       <th
@@ -230,7 +179,10 @@ export default function Dashboard() {
                   </thead>
                   <tbody>
                     {datasets?.slice(0, 5).map((dataset) => (
-                      <tr key={dataset.id} className="border-t border-border">
+                      <tr
+                        key={dataset.id}
+                        className="border-t border-border"
+                      >
                         <td className="py-3 text-text">
                           <Link
                             to={`/datasets/${dataset.id}`}
@@ -304,12 +256,9 @@ export default function Dashboard() {
       {!hasData && (
         <EmptyDatasetState
           action={
-            <Button
-              type="button"
-              onClick={() => setSelectedFile(null)}
-              disabled={uploading}
-            >
-              {uploading ? 'Uploading…' : 'Upload a CSV'}
+            <Button type="button">
+              <CloudUpload className="w-4 h-4 mr-2" />
+              Upload a CSV
             </Button>
           }
         />

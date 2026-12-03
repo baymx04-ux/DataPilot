@@ -1,6 +1,7 @@
-import { Link } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { Upload, BarChart3, Menu } from 'lucide-react'
-import { IconButton } from '../../components/ui/button'
+import { IconButton } from '../ui/button'
+import { UploadCSV } from '../upload/UploadCSV'
 
 interface TopBarProps {
   onMenuToggle: () => void
@@ -24,13 +25,14 @@ export default function TopBar({ onMenuToggle, pageTitle }: TopBarProps) {
         )}
       </div>
       <div className="flex items-center gap-3">
-        <Link
+        <NavLink
           to="/datasets"
           className="inline-flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-surface text-text text-sm font-medium hover:bg-surface-muted transition-colors"
         >
           <Upload className="w-3 h-3" aria-hidden="true" />
           <span>Upload CSV</span>
-        </Link>
+        </NavLink>
+        <UploadCSV variant="compact" maxSizeMB={25} />
         <IconButton variant="ghost" aria-label="View analytics">
           <BarChart3 className="w-4 h-4" aria-hidden="true" />
         </IconButton>

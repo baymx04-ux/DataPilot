@@ -10,22 +10,7 @@ import { Button } from '../components/ui/button'
 import { StatusIndicator } from '../components/ui/status-indicator'
 import { ChevronRight } from 'lucide-react'
 import { ErrorState } from '../components/ui/error-state'
-
-function formatDate(isoString: string): string {
-  return new Date(isoString).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function truncate(text: string | null | undefined, max: number): string {
-  if (!text) return '—'
-  if (text.length <= max) return text
-  return text.slice(0, max) + '…'
-}
+import { formatDateTime, truncateText } from '../lib/format'
 
 export default function History() {
   const navigate = useNavigate()
@@ -81,8 +66,7 @@ export default function History() {
       {!loading && error && (
         <ErrorState
           title="Unable to load history"
-          description="Please check your connection and try again."
-          error={error}
+          description={error}
           onRetry={handleRetry}
         />
       )}
@@ -90,7 +74,7 @@ export default function History() {
       {!loading && !error && items.length === 0 && (
         <Card className="p-8 text-center">
           <p className="text-text-muted text-sm">
-            No conversation history yet.
+            No past analyses yet.
           </p>
           <p className="text-text-muted text-xs mt-2">
             Upload a dataset and ask a question to start.
@@ -109,7 +93,7 @@ export default function History() {
               <div className="flex items-start justify-between gap-3 mb-2">
                 <div className="flex-1">
                   <h3 className="text-sm font-semibold text-text truncate">
-                    {item.title || 'Untitled conversation'}
+                    {item.title || 'Untitled analysis'}
                   </h3>
                   <p className="text-xs text-text-muted">
                     Dataset: {item.dataset_name}
@@ -138,7 +122,7 @@ export default function History() {
                     Your question
                   </p>
                   <p className="text-sm text-text truncate">
-                    {truncate(item.analysis_question, 120)}
+                    {truncateText(item.analysis_question, 120)}
                   </p>
                 </div>
               )}
@@ -156,7 +140,7 @@ export default function History() {
 
               <div className="flex items-center justify-between pt-3 border-t border-border text-xs">
                 <span className="text-text-muted">
-                  {formatDate(item.created_at)}
+                  {formatDateTime(item.created_at)}
                 </span>
                 <Button
                   variant="ghost"

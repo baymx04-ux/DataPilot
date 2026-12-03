@@ -4,6 +4,12 @@ import { useState } from 'react'
 import { X, LayoutDashboard, Database, Clock, Settings, HelpCircle } from 'lucide-react'
 import TopBar from './TopBar'
 import { IconButton } from '../ui/button'
+import {
+  PRIMARY_NAV_ITEMS,
+  SECONDARY_NAV_ITEMS,
+  getPageTitle,
+  getPageSubtitle,
+} from '../../config/pages'
 
 const ICONS: Record<string, React.ElementType> = {
   LayoutDashboard,
@@ -18,17 +24,6 @@ function resolveIcon(name: string): React.ReactNode {
   return Component ? <Component className="w-4 h-4" aria-hidden="true" /> : null
 }
 
-const navItems = [
-  { href: '/dashboard', label: 'Overview', icon: 'LayoutDashboard' },
-  { href: '/datasets', label: 'Datasets', icon: 'Database' },
-  { href: '/history', label: 'Analysis history', icon: 'Clock' },
-]
-
-const bottomItems = [
-  { href: '/settings', label: 'Settings', icon: 'Settings' },
-  { href: '/help', label: 'Help / documentation', icon: 'HelpCircle' },
-]
-
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
@@ -41,7 +36,7 @@ export default function AppShell() {
           <img
             src="/logo/DataPilot_Logo.png"
             alt="DataPilot"
-            className="h-8 w-auto shrink-0"
+            className="h-10 w-auto shrink-0"
           />
           <IconButton
             variant="ghost"
@@ -52,7 +47,7 @@ export default function AppShell() {
           </IconButton>
         </div>
         <nav className="flex-1 px-2 py-2 overflow-y-auto space-y-1">
-          {navItems.map((item) => (
+          {PRIMARY_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.href}
               to={item.href}
@@ -72,7 +67,7 @@ export default function AppShell() {
           ))}
         </nav>
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-          {bottomItems.map((item) => (
+          {SECONDARY_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.href}
               to={item.href}
@@ -111,7 +106,7 @@ export default function AppShell() {
           <img
             src="/logo/DataPilot_Logo.png"
             alt="DataPilot"
-            className="h-8 w-auto shrink-0"
+            className="h-10 w-auto shrink-0"
           />
           <button
             onClick={() => setSidebarOpen(false)}
@@ -121,7 +116,7 @@ export default function AppShell() {
           </button>
         </div>
         <nav className="flex-1 px-2 py-2 overflow-y-auto space-y-1">
-          {navItems.map((item) => (
+          {PRIMARY_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.href}
               to={item.href}
@@ -141,7 +136,7 @@ export default function AppShell() {
           ))}
         </nav>
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-          {bottomItems.map((item) => (
+          {SECONDARY_NAV_ITEMS.map((item) => (
             <NavLink
               key={item.href}
               to={item.href}
@@ -166,17 +161,16 @@ export default function AppShell() {
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
         <TopBar
           onMenuToggle={() => setSidebarOpen((prev) => !prev)}
-          pageTitle={location.pathname === '/datasets'
-            ? 'Datasets'
-            : location.pathname === '/history'
-              ? 'Analysis history'
-              : location.pathname === '/settings'
-                ? 'Settings'
-                : location.pathname === '/help'
-                  ? 'Help & documentation'
-                  : 'Overview'}
+          pageTitle={getPageTitle(location.pathname)}
         />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6 min-w-0">
+          {getPageSubtitle(location.pathname) && (
+            <div className="mb-4">
+              <p className="text-xs text-text-muted">
+                {getPageSubtitle(location.pathname)}
+              </p>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>
