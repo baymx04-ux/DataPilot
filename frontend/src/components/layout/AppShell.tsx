@@ -122,8 +122,8 @@ export default function AppShell() {
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
+        </div>
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
-        <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
         <NavList
           items={[
             ...SECONDARY_NAV_ITEMS,
@@ -141,8 +141,7 @@ export default function AppShell() {
             handleLogout()
           }}
         />
-        </div>
-      </aside>
+        </aside>
 
       {/* Mobile overlay */}
       {sidebarOpen && (
