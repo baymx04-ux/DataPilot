@@ -3,7 +3,6 @@ import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
 import { X, LayoutDashboard, Database, Clock, Settings, HelpCircle } from 'lucide-react'
 import TopBar from './TopBar'
-import { IconButton } from '../ui/button'
 import {
   PRIMARY_NAV_ITEMS,
   SECONDARY_NAV_ITEMS,
@@ -53,7 +52,7 @@ export default function AppShell() {
 
   return (
     <div className="flex h-screen bg-canvas text-text">
-      {/* Sidebar - fixed width, full height, left side */}
+      {/* Desktop Sidebar - always visible on md+, hidden on mobile */}
       <aside className="hidden md:flex w-60 shrink-0 bg-surface border-r border-border flex-col z-10" aria-label="Main navigation">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
           <img
@@ -61,28 +60,32 @@ export default function AppShell() {
             alt="DataPilot"
             className="h-10 w-auto shrink-0"
           />
-          <IconButton
-            variant="ghost"
-            onClick={() => setSidebarOpen(false)}
-            aria-hidden="true"
-          >
-            <X className="w-4 h-4" aria-hidden="true" />
-          </IconButton>
         </div>
-        <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
+        <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => {}} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-          <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
+          <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => {}} />
         </div>
       </aside>
 
-      {/* Mobile sidebar overlay - only visible on small screens */}
-      <div
-        className="fixed inset-0 z-40 bg-black/20 hidden md:hidden"
-        onClick={() => setSidebarOpen(false)}
-        aria-hidden="true"
-      />
+      {/* Main content area - right of sidebar */}
+      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
+        <TopBar
+          onMenuToggle={() => setSidebarOpen((prev) => !prev)}
+          pageTitle={getPageTitle(location.pathname)}
+        />
+        <main className="flex-1 overflow-y-auto p-4 lg:p-6 min-w-0">
+          {getPageSubtitle(location.pathname) && (
+            <div className="mb-4">
+              <p className="text-xs text-text-muted">
+                {getPageSubtitle(location.pathname)}
+              </p>
+            </div>
+          )}
+          <Outlet />
+        </main>
+      </div>
 
-      {/* Mobile sidebar drawer */}
+      {/* Mobile Sidebar Drawer - only visible on mobile when open */}
       <aside
         className={`fixed inset-y-0 left-0 z-50 w-60 bg-surface border-r border-border transform transition-transform duration-300 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
@@ -108,23 +111,14 @@ export default function AppShell() {
         </div>
       </aside>
 
-      {/* Main content area - right of sidebar */}
-      <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <TopBar
-          onMenuToggle={() => setSidebarOpen((prev) => !prev)}
-          pageTitle={getPageTitle(location.pathname)}
+      {/* Mobile overlay */}
+      {sidebarOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"
+          onClick={() => setSidebarOpen(false)}
+          aria-hidden="true"
         />
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6 min-w-0">
-          {getPageSubtitle(location.pathname) && (
-            <div className="mb-4">
-              <p className="text-xs text-text-muted">
-                {getPageSubtitle(location.pathname)}
-              </p>
-            </div>
-          )}
-          <Outlet />
-        </main>
-      </div>
+      )}
     </div>
   )
 }

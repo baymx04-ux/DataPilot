@@ -22,6 +22,7 @@ export default function TopBar({ onMenuToggle, pageTitle }: TopBarProps) {
           onClick={onMenuToggle}
           aria-label="Toggle navigation"
           aria-expanded="false"
+          className="md:hidden"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />
         </IconButton>
