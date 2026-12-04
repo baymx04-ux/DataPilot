@@ -70,7 +70,8 @@ export default function AppShell() {
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => {}} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
           <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => {}} />
-          <button
+          <NavLink
+            to="/logout"
             onClick={handleLogout}
             className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
           >
@@ -78,7 +79,7 @@ export default function AppShell() {
             <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
               Sign out
             </span>
-          </button>
+          </NavLink>
         </div>
       </aside>
 
@@ -123,7 +124,8 @@ export default function AppShell() {
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
           <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
-          <button
+          <NavLink
+            to="/logout"
             onClick={() => {
               setSidebarOpen(false)
               handleLogout()
@@ -134,7 +136,7 @@ export default function AppShell() {
             <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
               Sign out
             </span>
-          </button>
+          </NavLink>
         </div>
       </aside>
 
