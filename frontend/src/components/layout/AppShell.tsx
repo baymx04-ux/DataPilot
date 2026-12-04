@@ -1,8 +1,9 @@
 import { Outlet, useLocation } from 'react-router-dom'
 import { NavLink } from 'react-router-dom'
 import { useState } from 'react'
-import { X, LayoutDashboard, Database, Clock, Settings, HelpCircle } from 'lucide-react'
+import { X, LayoutDashboard, Database, Clock, Settings, HelpCircle, LogOut } from 'lucide-react'
 import TopBar from './TopBar'
+import { useAuth } from '../../contexts/AuthContext'
 import {
   PRIMARY_NAV_ITEMS,
   SECONDARY_NAV_ITEMS,
@@ -49,6 +50,11 @@ const NavList = ({ items, onItemClick }: { items: typeof PRIMARY_NAV_ITEMS; onIt
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
+  const { logout } = useAuth()
+
+  const handleLogout = async () => {
+    await logout()
+  }
 
   return (
     <div className="flex h-screen bg-canvas text-text">
@@ -64,6 +70,15 @@ export default function AppShell() {
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => {}} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
           <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => {}} />
+          <button
+            onClick={handleLogout}
+            className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
+              Sign out
+            </span>
+          </button>
         </div>
       </aside>
 
@@ -108,6 +123,18 @@ export default function AppShell() {
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
           <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
+          <button
+            onClick={() => {
+              setSidebarOpen(false)
+              handleLogout()
+            }}
+            className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
+          >
+            <LogOut className="w-4 h-4" aria-hidden="true" />
+            <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
+              Sign out
+            </span>
+          </button>
         </div>
       </aside>
 
