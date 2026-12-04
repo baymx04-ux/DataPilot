@@ -6,11 +6,19 @@ export interface InputProps
   error?: string
 }
 
+export interface InputProps
+  extends React.InputHTMLAttributes<HTMLInputElement> {
+  label?: string
+  error?: string
+  icon?: React.ReactNode
+}
+
 export function Input({
   className,
   label,
   error,
   id,
+  icon,
   ...props
 }: InputProps) {
   return (
@@ -23,16 +31,21 @@ export function Input({
           {label}
         </label>
       )}
-      <input
-        id={id}
-        className={`flex h-9 w-full rounded-md border border-border bg-surface px-3 py-1 text-sm text-text placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 ${
-          error ? 'border-danger' : ''
-        } ${className}`}
-        {...props}
-      />
-      {error && (
-        <p className="text-xs text-danger">{error}</p>
-      )}
+      <div className="relative">
+        {icon && (
+          <div className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted">
+            {icon}
+          </div>
+        )}
+        <input
+          id={id}
+          className={`flex h-9 w-full rounded-md border border-border bg-surface px-3 py-1 text-sm text-text placeholder:text-text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 pl-9 ${error ? 'border-danger' : ''} ${className}`}
+          {...props}
+        />
+        {error && (
+          <p className="text-xs text-danger">{error}</p>
+        )}
+      </div>
     </div>
   )
 }
