@@ -5,14 +5,11 @@ import {
   handleDatasetError,
   type DatasetListItem,
 } from '../api/datasets'
-import { UploadCSV } from '../components/upload/UploadCSV'
 import { Card } from '../components/ui/card'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton } from '../components/ui/skeleton'
 import { StatusIndicator } from '../components/ui/status-indicator'
 import { formatNumber, formatDate } from '../lib/format'
-
-const MAX_UPLOAD_SIZE_MB = 25
 
 export default function Datasets() {
   const [datasets, setDatasets] = useState<DatasetListItem[]>([])
@@ -33,10 +30,6 @@ export default function Datasets() {
   }, [])
 
   useEffect(() => {
-    loadData()
-  }, [loadData])
-
-  const handleUploadSuccess = useCallback(() => {
     loadData()
   }, [loadData])
 
@@ -61,13 +54,6 @@ export default function Datasets() {
 
   return (
     <div className="space-y-6">
-      {/* Upload CSV */}
-      <Card>
-        <div className="p-6">
-          <UploadCSV maxSizeMB={MAX_UPLOAD_SIZE_MB} onSuccess={handleUploadSuccess} />
-        </div>
-      </Card>
-
       {/* Dataset list */}
       <Card>
         <div className="p-4 border-b border-border">

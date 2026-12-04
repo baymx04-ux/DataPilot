@@ -24,6 +24,29 @@ function resolveIcon(name: string): React.ReactNode {
   return Component ? <Component className="w-4 h-4" aria-hidden="true" /> : null
 }
 
+const NavList = ({ items, onItemClick }: { items: typeof PRIMARY_NAV_ITEMS; onItemClick: () => void }) => (
+  <nav className="flex-1 px-2 py-2 overflow-y-auto space-y-1">
+    {items.map((item) => (
+      <NavLink
+        key={item.href}
+        to={item.href}
+        onClick={onItemClick}
+        className={({ isActive }) =>
+          `flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary transition-colors ${
+            isActive
+              ? 'bg-primary-soft text-primary'
+              : 'hover:bg-surface-muted hover:text-text'
+          }`}
+      >
+        {resolveIcon(item.icon)}
+        <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
+          {item.label}
+        </span>
+      </NavLink>
+    ))}
+  </nav>
+)
+
 export default function AppShell() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const location = useLocation()
@@ -46,45 +69,9 @@ export default function AppShell() {
             <X className="w-4 h-4" aria-hidden="true" />
           </IconButton>
         </div>
-        <nav className="flex-1 px-2 py-2 overflow-y-auto space-y-1">
-          {PRIMARY_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.href}
-              to={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary transition-colors ${
-                  isActive
-                    ? 'bg-primary-soft text-primary'
-                    : 'hover:bg-surface-muted hover:text-text'
-                }`}
-            >
-              {resolveIcon(item.icon)}
-              <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
-            </NavLink>
-          ))}
-        </nav>
+        <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-          {SECONDARY_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.href}
-              to={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary transition-colors ${
-                  isActive
-                    ? 'bg-primary-soft text-primary'
-                    : 'hover:bg-surface-muted hover:text-text'
-                }`}
-            >
-              {resolveIcon(item.icon)}
-              <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
-            </NavLink>
-          ))}
+          <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         </div>
       </aside>
 
@@ -115,45 +102,9 @@ export default function AppShell() {
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
-        <nav className="flex-1 px-2 py-2 overflow-y-auto space-y-1">
-          {PRIMARY_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.href}
-              to={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary transition-colors ${
-                  isActive
-                    ? 'bg-primary-soft text-primary'
-                    : 'hover:bg-surface-muted hover:text-text'
-                }`}
-            >
-              {resolveIcon(item.icon)}
-              <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
-            </NavLink>
-          ))}
-        </nav>
+        <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-          {SECONDARY_NAV_ITEMS.map((item) => (
-            <NavLink
-              key={item.href}
-              to={item.href}
-              onClick={() => setSidebarOpen(false)}
-              className={({ isActive }) =>
-                `flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary transition-colors ${
-                  isActive
-                    ? 'bg-primary-soft text-primary'
-                    : 'hover:bg-surface-muted hover:text-text'
-                }`}
-            >
-              {resolveIcon(item.icon)}
-              <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-                {item.label}
-              </span>
-            </NavLink>
-          ))}
+          <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         </div>
       </aside>
 

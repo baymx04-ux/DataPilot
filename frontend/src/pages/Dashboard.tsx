@@ -14,8 +14,6 @@ import { EmptyDatasetState } from '../components/ui/empty-state'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
 import { Database, Clock, CloudUpload } from 'lucide-react'
-import { UploadCSV } from '../components/upload/UploadCSV'
-
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString(undefined, {
     month: 'short',
@@ -62,10 +60,6 @@ export default function Dashboard() {
     loadData()
   }, [loadData])
 
-  const handleUploadSuccess = useCallback(() => {
-    loadData()
-  }, [loadData])
-
   const datasetCount = datasets?.length ?? 0
   const analysisCount = conversations?.length ?? 0
   const hasData = datasetCount > 0 || analysisCount > 0
@@ -95,21 +89,6 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      {/* Upload CSV primary action */}
-      <Card>
-        <div className="p-6">
-          <div className="flex items-center justify-between gap-4 md:flex-row flex-col">
-            <div>
-              <h2 className="text-sm font-semibold text-text">Upload CSV</h2>
-              <p className="text-xs text-text-muted">
-                Upload a CSV file to start analysing your data.
-              </p>
-            </div>
-            <UploadCSV maxSizeMB={25} onSuccess={handleUploadSuccess} />
-          </div>
-        </div>
-      </Card>
-
       {hasData && (
         <>
           {/* Summary metrics */}
