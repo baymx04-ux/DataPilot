@@ -33,6 +33,11 @@ export function FileDropzone({
     [maxSizeBytes]
   )
 
+  const handleFileInputClick = React.useCallback(() => {
+    const input = document.getElementById('csv-file-input') as HTMLInputElement | null
+    input?.click()
+  }, [])
+
   const handleSelect = React.useCallback(
     (files: FileList | null) => {
       if (!files || files.length === 0) return
@@ -103,14 +108,14 @@ export function FileDropzone({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
+        onClick={handleFileInputClick}
         role="button"
         tabIndex={disabled ? -1 : 0}
         aria-label="Drag and drop a CSV file here, or click to browse"
         onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
-            const input = event.currentTarget.querySelector('input[type="file"]') as HTMLInputElement | null
-            input?.click()
+            handleFileInputClick()
           }
         }}
       >
@@ -130,7 +135,7 @@ export function FileDropzone({
             {isDragActive ? 'Drop CSV file here' : 'Drag and drop a CSV file'}
           </h3>
           <p className="text-xs text-text-secondary">
-            or <span className="font-medium underline underline-offset-4 hover:text-primary cursor-pointer">browse files</span>
+            or <span className="font-medium underline underline-offset-4 hover:text-primary cursor-pointer" onClick={handleFileInputClick}>browse files</span>
           </p>
           <p className="text-xs text-text-muted">
             CSV only • {maxSizeBytes ? `Max ${Math.round(maxSizeBytes / (1024 * 1024))} MB` : ''}
