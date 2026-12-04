@@ -8,12 +8,11 @@ import {
   conversationsApi,
   type ConversationRead,
 } from '../api/conversations'
-import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
-import { EmptyDatasetState } from '../components/ui/empty-state'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
 import { Database, Clock, CloudUpload } from 'lucide-react'
+import { UploadCSV } from '../components/upload/UploadCSV'
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString(undefined, {
     month: 'short',
@@ -89,6 +88,13 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
+      {/* Upload CSV - primary action on Dashboard */}
+      <Card>
+        <div className="p-6">
+          <UploadCSV maxSizeMB={25} onSuccess={loadData} />
+        </div>
+      </Card>
+
       {hasData && (
         <>
           {/* Summary metrics */}
@@ -229,19 +235,20 @@ export default function Dashboard() {
               </div>
             </Card>
           </div>
-        </>
-      )}
+          </>
+        )}
 
-      {!hasData && (
-        <EmptyDatasetState
-          action={
-            <Button type="button">
-              <CloudUpload className="w-4 h-4 mr-2" />
-              Upload a CSV
-            </Button>
-          }
-        />
-      )}
-    </div>
+        {!hasData && (
+          <div className="text-center py-12">
+            <div className="w-16 h-16 rounded-full bg-surface-muted flex items-center justify-center mx-auto mb-4">
+              <CloudUpload className="w-8 h-8 text-text-muted" />
+            </div>
+            <h2 className="text-sm font-semibold text-text mb-2">No datasets yet</h2>
+            <p className="text-xs text-text-muted">
+              Upload your first CSV file above to get started.
+            </p>
+          </div>
+        )}
+      </div>
   )
 }
