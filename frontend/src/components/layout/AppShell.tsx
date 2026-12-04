@@ -124,9 +124,9 @@ export default function AppShell() {
         </div>
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
-        <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <NavList
           items={[
+            ...SECONDARY_NAV_ITEMS,
             {
               href: '/logout',
               icon: 'LogOut',
