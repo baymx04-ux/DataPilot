@@ -5,7 +5,7 @@ import {
   BrowserRouter,
   useLocation,
 } from 'react-router-dom'
-import { useAuth } from './contexts/AuthContext'
+import { AuthProvider, useAuth } from './contexts/AuthContext'
 import AppShell from './components/layout/AppShell'
 import Dashboard from './pages/Dashboard'
 import Datasets from './pages/Datasets'
@@ -56,31 +56,33 @@ function GuestOnly({ children }: { children: React.ReactNode }) {
 
 function App() {
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-        <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
-        <Route
-          element={
-            <RequireAuth>
-              <AppShell />
-            </RequireAuth>
-          }
-        >
-          <Route index element={<Dashboard />} />
-          <Route path="dashboard" element={<Dashboard />} />
-          <Route path="datasets" element={<Datasets />} />
-          <Route path="datasets/:datasetId" element={<DatasetDetail />} />
+    <AuthProvider>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+          <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
           <Route
-            path="datasets/:datasetId/analysis"
-            element={<AnalysisWorkspace />}
-          />
-          <Route path="history" element={<History />} />
-          <Route path="settings" element={<SettingsPage />} />
-          <Route path="help" element={<HelpDocumentationPage />} />
-        </Route>
-      </Routes>
-    </BrowserRouter>
+            element={
+              <RequireAuth>
+                <AppShell />
+              </RequireAuth>
+            }
+          >
+            <Route index element={<Dashboard />} />
+            <Route path="dashboard" element={<Dashboard />} />
+            <Route path="datasets" element={<Datasets />} />
+            <Route path="datasets/:datasetId" element={<DatasetDetail />} />
+            <Route
+              path="datasets/:datasetId/analysis"
+              element={<AnalysisWorkspace />}
+            />
+            <Route path="history" element={<History />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="help" element={<HelpDocumentationPage />} />
+          </Route>
+        </Routes>
+      </BrowserRouter>
+    </AuthProvider>
   )
 }
 
