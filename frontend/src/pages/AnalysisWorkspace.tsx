@@ -11,10 +11,10 @@ import {
   type ConversationRead,
   type MessageRead,
 } from '../api/conversations'
-import {
-  type DevAnalysisResult,
-  DEV_FIXTURE_BANNER,
-} from '../api/analysisFixtures'
+import type {
+  AnalysisResultView,
+  AnalysisVerificationStatus,
+} from '../api/analysis'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -56,6 +56,23 @@ function escapeHtml(text: string): string {
   const div = document.createElement('div')
   div.textContent = text
   return div.innerHTML
+}
+
+const VERIFICATION_STATUSES: AnalysisVerificationStatus[] = [
+  'verified',
+  'mismatch',
+  'not_applicable',
+  'unverified',
+  'verification_error',
+]
+
+/** Never trust the status string blindly; unknown values degrade safely. */
+function toVerificationStatus(
+  value: string | null
+): AnalysisVerificationStatus {
+  return value && (VERIFICATION_STATUSES as string[]).includes(value)
+    ? (value as AnalysisVerificationStatus)
+    : 'not_applicable'
 }
 
 /** Header showing dataset context with a link back to the dataset detail. */
@@ -125,7 +142,7 @@ function ResultsCanvas({
   error,
   onRetry,
 }: {
-  result: DevAnalysisResult | null
+  result: AnalysisResultView | null
   loading: boolean
   error: string | null
   onRetry: () => void
@@ -190,72 +207,66 @@ function ResultsCanvas({
         <h2 className="text-sm font-semibold text-text">Analysis results</h2>
       </div>
 
-      {/* Development fixture banner — shown only when using labelled dev data */}
-      {result.devFixture && (
-        <div
-          className="mb-4 p-3 rounded-md border border-warning bg-warning-soft text-warning text-xs"
-          role="status"
-          aria-live="polite"
-        >
-          {DEV_FIXTURE_BANNER}
-        </div>
-      )}
-
       <div className="flex-1 space-y-4">
-        {/* Direct answer */}
+        {/* Direct answer (React escapes text; newlines preserved) */}
         <div className="text-sm text-text leading-relaxed max-w-none">
-          <p>{escapeHtml(result.answer)}</p>
+          <p className="whitespace-pre-wrap">{result.answer}</p>
         </div>
 
         {/* Verification summary */}
         <VerificationSummary
           status={result.verificationStatus}
-          metricName={result.verificationStatus ? 'analysis metric' : null}
+          metricName={result.verificationMetricName}
           explanation={result.verificationExplanation}
-          primaryValue={null}
-          independentValue={null}
+          primaryValue={result.verificationPrimaryValue}
+          independentValue={result.verificationIndependentValue}
         />
 
-        {/* Chart panel — rendered when a chart spec is available */}
-        {result.chartSpec && (
-          <ChartPanel spec={result.chartSpec} />
-        )}
+        {/* Chart panel — rendered only when a validated chart spec exists */}
+        {result.chartSpec && <ChartPanel spec={result.chartSpec} />}
 
-        {/* Result table */}
-        <Card className="p-0 mb-6">
-          <div className="overflow-x-auto p-4">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr>
-                  {result.table.columns.map((col) => (
-                    <th
-                      key={col}
-                      scope="col"
-                      className="pb-2 font-medium text-text-muted"
-                    >
-                      {escapeHtml(col)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {result.table.rows.map((row, rowIdx) => (
-                  <tr key={rowIdx} className="border-t border-border">
-                    {row.map((cell, cellIdx) => (
-                      <td
-                        key={cellIdx}
-                        className="py-3 text-text max-w-[150px] truncate"
-                        title={escapeHtml(cell)}
+        {/* Result table — rendered only when the sandbox result is tabular */}
+        {result.table.columns.length > 0 && (
+          <Card className="p-0 mb-6">
+            <div className="overflow-x-auto p-4">
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    {result.table.columns.map((col) => (
+                      <th
+                        key={col}
+                        scope="col"
+                        className="pb-2 font-medium text-text-muted"
                       >
-                        {escapeHtml(cell)}
-                      </td>
+                        {col}
+                      </th>
                     ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
+                </thead>
+                <tbody>
+                  {result.table.rows.map((row, rowIdx) => (
+                    <tr key={rowIdx} className="border-t border-border">
+                      {row.map((cell, cellIdx) => (
+                        <td
+                          key={cellIdx}
+                          className="py-3 text-text max-w-[150px] truncate"
+                          title={cell}
+                        >
+                          {cell}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {result.table.truncated && (
+                <p className="mt-2 text-xs text-text-muted">
+                  Showing a truncated view of the result.
+                </p>
+              )}
+            </div>
+          </Card>
+        )}
 
         {/* Method details — collapsible */}
         {result.methodDetails && (
@@ -263,9 +274,9 @@ function ResultsCanvas({
             assumptions={result.methodDetails.assumptions}
             limitations={result.methodDetails.limitations}
             steps={result.methodDetails.steps}
-            requiredColumns={result.methodDetails.requiredColumns}
+            requiredColumns={result.methodDetails.required_columns}
             intent={result.methodDetails.intent}
-            understoodQuestion={result.methodDetails.understoodQuestion}
+            understoodQuestion={result.methodDetails.understood_question}
           />
         )}
       </div>
@@ -378,7 +389,7 @@ export default function AnalysisWorkspace() {
     null
   )
   const [messages, setMessages] = useState<MessageRead[]>([])
-  const [result, setResult] = useState<DevAnalysisResult | null>(null)
+  const [result, setResult] = useState<AnalysisResultView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
 
@@ -450,25 +461,29 @@ export default function AnalysisWorkspace() {
           content: question,
         })
 
-        // Transform the backend analysis result into the UI result shape.
-        const result: DevAnalysisResult = {
-          devFixture: false,
+        // Map the backend analysis result into the workspace view. Every
+        // field comes from actual backend output; nothing is synthesized.
+        const verification = analysisResult.verification
+        const view: AnalysisResultView = {
           question,
           answer: analysisResult.answer ?? 'No answer returned.',
-          table: {
-            columns: [],
-            rows: [],
-          },
-          verificationStatus:
-            (analysisResult.verification_status ??
-              'not_applicable') as DevAnalysisResult['verificationStatus'],
+          table:
+            analysisResult.table ?? { columns: [], rows: [], truncated: false },
+          verificationStatus: toVerificationStatus(
+            analysisResult.verification_status
+          ),
           verificationExplanation:
+            verification?.explanation ??
             analysisResult.error_message ??
             `Analysis ${analysisResult.status}. Run ID: ${analysisResult.run_id}`,
-          chartSpec: null,
-          methodDetails: null,
+          verificationMetricName: verification?.metric_name ?? null,
+          verificationPrimaryValue: verification?.primary_value ?? null,
+          verificationIndependentValue:
+            verification?.independent_value ?? null,
+          chartSpec: analysisResult.chart_spec,
+          methodDetails: analysisResult.method_details,
         }
-        setResult(result)
+        setResult(view)
 
         // Add the assistant message.
         const assistantMessage = await conversationsApi.addMessage(conv.id, {

@@ -20,10 +20,10 @@ interface ChartDataPoint {
 
 interface ChartSpec {
   chart_type: string
-  title: string
+  title: string | null
   x_column: string | null
   y_column: string | null
-  data: ChartDataPoint[]
+  data: ChartDataPoint[] | null
 }
 
 interface ChartPanelProps {
@@ -112,7 +112,7 @@ function getPlotlyLayout(spec: ChartSpec) {
 
   return {
     title: {
-      text: title,
+      text: title ?? '',
       font: { size: 16, color: '#172126', family: 'Inter, sans-serif' },
       x: 0.5,
       xanchor: 'center',
@@ -159,19 +159,19 @@ export function ChartPanel({ spec }: ChartPanelProps) {
     return getPlotlyLayout(spec)
   }, [spec])
 
-  if (!spec || !trace) {
+  if (!spec || !trace || !spec.data || spec.data.length === 0) {
     return null
   }
 
   return (
     <Card className="p-4 mb-6">
       <h3 className="text-sm font-semibold text-text mb-3">
-        {spec.title}
+        {spec.title ?? 'Chart'}
       </h3>
       <div
         className="h-[320px] w-full"
         role="img"
-        aria-label={`Chart: ${spec.title}`}
+        aria-label={`Chart: ${spec.title ?? 'analysis result'}`}
       >
         <Plot
           data={[trace]}

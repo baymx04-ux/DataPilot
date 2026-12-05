@@ -62,6 +62,11 @@ from app.services.ai.schemas import CodeGenerationResponse
 from app.services.ai.schemas import PlanResponse
 from app.services.cache.service import CacheService
 from app.services.orchestrator.response_composer import ResponseComposer
+from app.services.orchestrator.result_view import (
+    build_method_details,
+    build_table,
+    build_verification_details,
+)
 from app.services.orchestrator.schemas import AnalysisRunResponse
 from app.services.sandbox.exceptions import (
     SandboxConfigurationError,
@@ -479,7 +484,6 @@ class OrchestratorService:
                         self._verification_service.verify(
                             metric_name=metric_name,
                             primary_value=sandbox_output.result,
-                            independent_value=None,
                             storage_key=dataset.storage_key,
                             tolerance=None,
                         )
@@ -497,6 +501,20 @@ class OrchestratorService:
                     code_explanation=code_response.explanation,
                     sandbox_output=sandbox_output,
                     verification_result=verification_result_obj,
+                )
+
+                # Build display-ready views from actual execution output.
+                # Nothing here is fabricated: the table is a projection of
+                # the sandbox result, the chart is the validated chart_spec,
+                # and method details come from the approved plan.
+                table = build_table(sandbox_output.result)
+                method_details = build_method_details(
+                    plan=plan,
+                    sandbox_output=sandbox_output,
+                    verification=verification_result_obj,
+                )
+                verification_details = build_verification_details(
+                    verification_result_obj
                 )
 
                 # ── FINISH ───────────────────────────────────────────
@@ -534,6 +552,10 @@ class OrchestratorService:
                     error_message=None,
                     attempt_count=analysis_run.attempt_count,
                     conversation_id=str(conversation.id),
+                    table=table,
+                    chart_spec=sandbox_output.chart_spec,
+                    method_details=method_details,
+                    verification=verification_details,
                 )
 
             except PolicyViolationError as exc:

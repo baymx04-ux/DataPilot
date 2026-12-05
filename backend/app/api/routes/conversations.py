@@ -308,4 +308,17 @@ async def analyze(
         "attempt_count": run_response.attempt_count,
         "conversation_id": str(run_response.conversation_id),
         "assistant_message_id": str(assistant_message.id),
+        # Structured result data derived from actual execution output.
+        "table": run_response.table.model_dump()
+        if run_response.table is not None
+        else None,
+        "chart_spec": run_response.chart_spec.model_dump()
+        if run_response.chart_spec is not None
+        else None,
+        "method_details": run_response.method_details.model_dump()
+        if run_response.method_details is not None
+        else None,
+        "verification": run_response.verification.model_dump()
+        if run_response.verification is not None
+        else None,
     }

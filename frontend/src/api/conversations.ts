@@ -27,6 +27,37 @@ export interface MessageRead {
   created_at: string
 }
 
+export interface AnalysisTable {
+  columns: string[]
+  rows: string[][]
+  truncated: boolean
+}
+
+export interface AnalysisChartSpec {
+  chart_type: string
+  title: string | null
+  x_column: string | null
+  y_column: string | null
+  data: Record<string, string | number | boolean | null>[] | null
+}
+
+export interface AnalysisMethodDetails {
+  intent: string
+  understood_question: string
+  assumptions: string[]
+  required_columns: string[]
+  steps: string[]
+  limitations: string[]
+}
+
+export interface AnalysisVerification {
+  metric_name: string
+  primary_value: unknown
+  independent_value: unknown
+  comparison_status: string
+  explanation: string | null
+}
+
 export interface AnalysisRunResult {
   run_id: string
   status: string
@@ -36,6 +67,10 @@ export interface AnalysisRunResult {
   attempt_count: number
   conversation_id: string
   assistant_message_id: string
+  table: AnalysisTable | null
+  chart_spec: AnalysisChartSpec | null
+  method_details: AnalysisMethodDetails | null
+  verification: AnalysisVerification | null
 }
 
 export interface ConversationHistoryItem {

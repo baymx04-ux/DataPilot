@@ -62,40 +62,33 @@ export default function AppShell() {
       {/* Desktop Sidebar - always visible on md+, hidden on mobile */}
       <aside className="hidden md:flex w-60 shrink-0 bg-surface border-r border-border flex-col z-10" aria-label="Main navigation">
         <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
-          <img
-            src="/logo/DataPilot_Logo.png"
-            alt="DataPilot"
-            className="h-10 w-auto shrink-0"
-          />
+          <img src="/logo/DataPilot_Logo.png" alt="DataPilot" className="h-10 w-auto shrink-0" />
         </div>
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => {}} />
-        <div className="mt-auto px-2 py-4 space-y-1 border-t border-border shrink-0">
+        <div className="mt-auto pt-3 border-t border-border shrink-0">
           <NavList items={SECONDARY_NAV_ITEMS} onItemClick={() => {}} />
-          <NavLink
-            to="/logout"
-            onClick={handleLogout}
-            className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
-          >
-            <LogOut className="w-4 h-4" aria-hidden="true" />
-            <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
-              Sign out
-            </span>
-          </NavLink>
+          <div className="px-2 pb-4">
+            <NavLink
+              to="/logout"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-3 px-3 py-2 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              <span className="text-sm font-medium whitespace-nowrap overflow-hidden text-ellipsis">
+                Sign out
+              </span>
+            </NavLink>
+          </div>
         </div>
       </aside>
 
       {/* Main content area - right of sidebar */}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        <TopBar
-          onMenuToggle={() => setSidebarOpen((prev) => !prev)}
-          pageTitle={getPageTitle(location.pathname)}
-        />
+        <TopBar onMenuToggle={() => setSidebarOpen((prev) => !prev)} pageTitle={getPageTitle(location.pathname)} />
         <main className="flex-1 overflow-y-auto p-4 lg:p-6 min-w-0">
           {getPageSubtitle(location.pathname) && (
             <div className="mb-4">
-              <p className="text-xs text-text-muted">
-                {getPageSubtitle(location.pathname)}
-              </p>
+              <p className="text-xs text-text-muted">{getPageSubtitle(location.pathname)}</p>
             </div>
           )}
           <Outlet />
@@ -110,18 +103,13 @@ export default function AppShell() {
         aria-label="Main navigation"
       >
         <div className="flex items-center justify-between px-4 py-3 border-b border-border shrink-0">
-          <img
-            src="/logo/DataPilot_Logo.png"
-            alt="DataPilot"
-            className="h-10 w-auto shrink-0"
-          />
+          <img src="/logo/DataPilot_Logo.png" alt="DataPilot" className="h-10 w-auto shrink-0" />
           <button
             onClick={() => setSidebarOpen(false)}
             className="inline-flex items-center justify-center w-8 h-8 rounded-md text-text-secondary hover:bg-surface-muted hover:text-text transition-colors"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
-        </div>
         </div>
         <NavList items={PRIMARY_NAV_ITEMS} onItemClick={() => setSidebarOpen(false)} />
         <NavList
@@ -141,9 +129,8 @@ export default function AppShell() {
             handleLogout()
           }}
         />
-        </aside>
+      </aside>
 
-      {/* Mobile overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm"

@@ -12,6 +12,11 @@
  */
 
 import { api, extractError } from './client'
+import type {
+  AnalysisChartSpec,
+  AnalysisMethodDetails,
+  AnalysisTable,
+} from './conversations'
 
 export interface AnalysisRun {
   run_id: string
@@ -51,6 +56,32 @@ export interface AnalysisRunVerification {
   tolerance_json: Record<string, unknown> | null
   explanation: string | null
   created_at: string | null
+}
+
+export type AnalysisVerificationStatus =
+  | 'verified'
+  | 'mismatch'
+  | 'not_applicable'
+  | 'unverified'
+  | 'verification_error'
+
+/**
+ * Display-ready analysis result used by the analysis workspace.
+ *
+ * Every field is derived from actual backend execution output; nothing is
+ * synthesized on the client.
+ */
+export interface AnalysisResultView {
+  question: string
+  answer: string
+  table: AnalysisTable
+  verificationStatus: AnalysisVerificationStatus
+  verificationExplanation: string
+  verificationMetricName: string | null
+  verificationPrimaryValue: unknown
+  verificationIndependentValue: unknown
+  chartSpec: AnalysisChartSpec | null
+  methodDetails: AnalysisMethodDetails | null
 }
 
 export class AnalysisError extends Error {

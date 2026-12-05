@@ -49,7 +49,7 @@ from app.services.sandbox.exceptions import (
     SandboxTimeoutError,
 )
 from app.services.sandbox.manager import SandboxManager
-from app.services.sandbox.output import SandboxOutput
+from app.services.sandbox.output import ChartSpec, SandboxOutput
 from app.services.verification.service import VerificationResult, VerificationService
 
 
@@ -221,6 +221,36 @@ class TestOrchestratorSuccessfulFlow:
         assert result.attempt_count == 1
         assert "Group revenue by city" in result.answer
 
+        # Structured result view is projected from actual sandbox output.
+        assert result.table is not None
+        assert result.table.columns == ["city", "revenue"]
+        assert result.table.rows == [["NYC", "400.0"]]
+        assert result.table.truncated is False
+
+        # No chart spec was produced, so none is passed through.
+        assert result.chart_spec is None
+
+        # Method details come from the approved plan.
+        assert result.method_details is not None
+        assert result.method_details.intent == "aggregate"
+        assert result.method_details.understood_question == "Test question analysis"
+        assert result.method_details.assumptions == ["revenue is summed per city"]
+        assert result.method_details.required_columns == ["city", "revenue"]
+        assert result.method_details.steps == ["Group by city", "Sum revenue"]
+        # Verified results carry no limitation note.
+        assert result.method_details.limitations == []
+
+        # Verification evidence is surfaced, never upgraded.
+        assert result.verification is not None
+        assert result.verification.metric_name == "revenue_by_city"
+        assert result.verification.primary_value == {"city": "NYC", "revenue": 400.0}
+        assert result.verification.independent_value is None
+        assert result.verification.comparison_status == "verified"
+        assert (
+            result.verification.explanation
+            == "Independent verification passed."
+        )
+
         # Verify planner was called once
         planner.plan.assert_called_once()
         # Verify code generator was called once
@@ -229,6 +259,160 @@ class TestOrchestratorSuccessfulFlow:
         sandbox_manager.run_analysis.assert_called_once()
         # Verify verification was called
         verification_service.verify.assert_called_once()
+
+    def test_chart_spec_passed_through(self):
+        """A validated chart spec from the sandbox is passed through unchanged."""
+        user = _make_user()
+        dataset = _make_dataset(user)
+        conversation = _make_conversation(user, dataset)
+
+        planner = AsyncMock(spec=PlannerService)
+        planner.plan.return_value = _make_plan()
+
+        code_generator = AsyncMock(spec=CodeGenerationService)
+        code_generator.generate = AsyncMock(
+            return_value=_make_code_response(verification_requested=False)
+        )
+
+        chart_spec = ChartSpec(
+            chart_type="bar",
+            title="Revenue by city",
+            x_column="city",
+            y_column="revenue",
+            data=[
+                {"city": "NYC", "revenue": 400.0},
+                {"city": "LA", "revenue": 250.0},
+            ],
+        )
+        sandbox_manager = AsyncMock(spec=SandboxManager)
+        sandbox_manager.run_analysis = AsyncMock(
+            return_value=_make_sandbox_output(
+                result=[
+                    {"city": "NYC", "revenue": 400.0},
+                    {"city": "LA", "revenue": 250.0},
+                ],
+                chart_spec=chart_spec,
+            )
+        )
+
+        verification_service = AsyncMock(spec=VerificationService)
+
+        orchestrator = OrchestratorService(
+            planner=planner,
+            code_generator=code_generator,
+            sandbox_manager=sandbox_manager,
+            verification_service=verification_service,
+        )
+
+        result = _run(
+            orchestrator.run_analysis(
+                db=MagicMock(),
+                user=user,
+                dataset=dataset,
+                conversation=conversation,
+                question="What is total revenue by city?",
+            )
+        )
+
+        assert result.status == "completed"
+        # The validated chart spec is passed straight through.
+        assert result.chart_spec is not None
+        assert result.chart_spec.chart_type == "bar"
+        assert result.chart_spec.title == "Revenue by city"
+        assert result.chart_spec.x_column == "city"
+        assert result.chart_spec.y_column == "revenue"
+        assert len(result.chart_spec.data) == 2
+
+        # The table reflects the tabular sandbox result.
+        assert result.table is not None
+        assert result.table.columns == ["city", "revenue"]
+        assert result.table.rows == [["NYC", "400.0"], ["LA", "250.0"]]
+
+        # No verification was requested.
+        assert result.verification is None
+        assert result.method_details is not None
+        assert (
+            "No independent verification was performed for this result."
+            in result.method_details.limitations
+        )
+
+    def test_verification_called_with_valid_signature(self):
+        """The orchestrator must call verify() with only supported arguments.
+
+        Uses a strict stand-in with the real method signature instead of an
+        AsyncMock, so an unexpected keyword (e.g. a removed parameter) fails
+        the test instead of being silently accepted.
+        """
+
+        class _StrictVerifier:
+            def __init__(self):
+                self.calls: list[dict] = []
+
+            async def verify(
+                self,
+                *,
+                metric_name: str,
+                primary_value,
+                storage_key=None,
+                tolerance=None,
+            ) -> VerificationResult:
+                self.calls.append(
+                    {
+                        "metric_name": metric_name,
+                        "primary_value": primary_value,
+                        "storage_key": storage_key,
+                        "tolerance": tolerance,
+                    }
+                )
+                return VerificationResult(
+                    metric_name=metric_name,
+                    primary_method="sandbox",
+                    independent_method="duckdb",
+                    primary_value_json=primary_value,
+                    independent_value_json=primary_value,
+                    comparison_status="verified",
+                    tolerance_json=None,
+                    explanation="Matched.",
+                )
+
+        user = _make_user()
+        dataset = _make_dataset(user)
+        conversation = _make_conversation(user, dataset)
+
+        planner = AsyncMock(spec=PlannerService)
+        planner.plan.return_value = _make_plan()
+
+        code_generator = AsyncMock(spec=CodeGenerationService)
+        code_generator.generate = AsyncMock(return_value=_make_code_response())
+
+        sandbox_manager = AsyncMock(spec=SandboxManager)
+        sandbox_manager.run_analysis = AsyncMock(
+            return_value=_make_sandbox_output(result={"revenue": 400.0})
+        )
+
+        verifier = _StrictVerifier()
+        orchestrator = OrchestratorService(
+            planner=planner,
+            code_generator=code_generator,
+            sandbox_manager=sandbox_manager,
+            verification_service=verifier,
+        )
+
+        result = _run(
+            orchestrator.run_analysis(
+                db=MagicMock(),
+                user=user,
+                dataset=dataset,
+                conversation=conversation,
+                question="What is total revenue?",
+            )
+        )
+
+        assert result.status == "completed"
+        assert len(verifier.calls) == 1
+        assert verifier.calls[0]["metric_name"] == "revenue_by_city"
+        assert verifier.calls[0]["primary_value"] == {"revenue": 400.0}
+        assert verifier.calls[0]["storage_key"] == dataset.storage_key
 
 
 class TestOrchestratorClarification:

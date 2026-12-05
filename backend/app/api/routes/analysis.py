@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.database.models.analysis_run import AnalysisRun
+from app.database.models.conversation import Conversation
 from app.database.models.execution_log import ExecutionLog
 from app.database.models.user import User
 from app.services.verification.service import VerificationResult
@@ -25,7 +26,7 @@ def _get_analysis_run(
     """Get an analysis run by ID, enforcing conversation ownership."""
     return (
         db.query(AnalysisRun)
-        .join("conversation")
+        .join(Conversation, AnalysisRun.conversation_id == Conversation.id)
         .filter(
             AnalysisRun.id == run_id,
             Conversation.user_id == user_id,

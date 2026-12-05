@@ -28,6 +28,10 @@ export {
   type MessageCreate,
   type MessageRead,
   type AnalysisRunResult,
+  type AnalysisTable,
+  type AnalysisChartSpec,
+  type AnalysisMethodDetails,
+  type AnalysisVerification,
   ConversationError,
   handleConversationError,
 } from './conversations'
@@ -36,6 +40,8 @@ export {
   type AnalysisRun,
   type AnalysisRunCode,
   type AnalysisRunVerification,
+  type AnalysisResultView,
+  type AnalysisVerificationStatus,
   AnalysisError,
   handleAnalysisError,
 } from './analysis'

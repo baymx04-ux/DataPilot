@@ -10,10 +10,32 @@ export const api: AxiosInstance = axios.create({
   },
 })
 
-// Request interceptor: attach auth cookie automatically (withCredentials: true
-// already sends cookies, but we can add auth headers here if needed).
+// State-changing methods that must carry the CSRF token (double-submit cookie).
+const CSRF_PROTECTED_METHODS = new Set(['post', 'put', 'patch', 'delete'])
+
+/** Read a non-HTTP-only cookie by name (used for the `csrf_token` cookie). */
+function readCookie(name: string): string | null {
+  if (typeof document === 'undefined') return null
+  const match = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith(`${name}=`))
+  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+}
+
+// Request interceptor: cookies are sent automatically (withCredentials: true),
+// and the CSRF token cookie is echoed in the X-CSRF-Token header so the backend
+// double-submit check passes on state-changing requests.
 api.interceptors.request.use(
-  (config) => config,
+  (config) => {
+    const method = (config.method ?? 'get').toLowerCase()
+    if (CSRF_PROTECTED_METHODS.has(method) && !config.headers.has('X-CSRF-Token')) {
+      const csrfToken = readCookie('csrf_token')
+      if (csrfToken) {
+        config.headers.set('X-CSRF-Token', csrfToken)
+      }
+    }
+    return config
+  },
   (error) => Promise.reject(error)
 )
 

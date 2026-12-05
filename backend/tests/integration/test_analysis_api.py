@@ -12,7 +12,7 @@ from datetime import datetime, timezone, timedelta
 from fastapi.testclient import TestClient
 import uuid
 
-from app.api.deps import get_db
+from app.api.deps import get_db, get_orchestrator
 from app.core.rate_limit import auth_rate_limiter
 from app.database.session import SessionLocal, Session, engine
 from app.database.models.analysis_run import AnalysisRun
@@ -21,7 +21,15 @@ from app.database.models.dataset import Dataset
 from app.database.models.execution_log import ExecutionLog
 from app.database.models.message import Message
 from app.database.models.user import User
+from app.database.models.verification_result import VerificationResult
 from app.main import app
+from app.services.orchestrator.schemas import (
+    AnalysisRunResponse,
+    MethodDetails,
+    TableData,
+    VerificationDetails,
+)
+from app.services.sandbox.output import ChartSpec
 
 client = TestClient(app)
 
@@ -54,6 +62,11 @@ def _register_and_login(email: str = "analysis@example.com") -> TestClient:
         json={"email": email, "password": "securePass123"},
     )
     assert resp.status_code == 200, resp.text
+    # Login sets the CSRF cookie; echo it in the header for state-changing
+    # requests so the CSRF dependency is satisfied for the whole session.
+    csrf_token = client.cookies.get("csrf_token")
+    if csrf_token:
+        client.headers["X-CSRF-Token"] = csrf_token
     return client
 
 
@@ -327,7 +340,7 @@ def test_analysis_run_success():
     response = c.get(f"/api/v1/analysis/{run_id}")
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["id"] == str(run_id)
+    assert data["run_id"] == str(run_id)
     assert data["conversation_id"] == conv_id
     assert data["status"] == "completed"
     assert data["question"] == "What is the average age?"
@@ -446,4 +459,97 @@ def test_analysis_verification_ownership():
     c2 = _register_and_login("analysis_ver_other@example.com")
     response = c2.get(f"/api/v1/analysis/{run_id}/verification")
     assert response.status_code == 404, response.text
+
+
+class _FakeOrchestrator:
+    """Stand-in orchestrator that returns a pre-built response.
+
+    Lets the API-level test assert the route serializes the structured
+    result fields (table / chart / method details / verification) without
+    running the real planner, model, or Docker sandbox.
+    """
+
+    def __init__(self, response: AnalysisRunResponse) -> None:
+        self._response = response
+
+    async def run_analysis(self, **kwargs) -> AnalysisRunResponse:
+        return self._response
+
+
+def test_analyze_returns_structured_result():
+    """POST /analyze surfaces table, chart, method details and verification."""
+    c = _register_and_login("analysis_analyze@example.com")
+    dataset_id = _upload_csv(c)
+    conv_id = _create_conversation(c, dataset_id)
+
+    run_id = str(uuid.uuid4())
+    fake_response = AnalysisRunResponse(
+        run_id=run_id,
+        status="completed",
+        answer="Total revenue by city is shown below.",
+        verification_status="verified",
+        error_message=None,
+        attempt_count=1,
+        conversation_id=conv_id,
+        table=TableData(
+            columns=["city", "revenue"],
+            rows=[["NYC", "400.0"], ["LA", "250.0"]],
+            truncated=False,
+        ),
+        chart_spec=ChartSpec(
+            chart_type="bar",
+            title="Revenue by city",
+            x_column="city",
+            y_column="revenue",
+            data=[
+                {"city": "NYC", "revenue": 400.0},
+                {"city": "LA", "revenue": 250.0},
+            ],
+        ),
+        method_details=MethodDetails(
+            intent="aggregate",
+            understood_question="Total revenue by city",
+            assumptions=["revenue is summed per city"],
+            required_columns=["city", "revenue"],
+            steps=["Group by city", "Sum revenue"],
+            limitations=[],
+        ),
+        verification=VerificationDetails(
+            metric_name="revenue_by_city",
+            primary_value={"city": "NYC", "revenue": 400.0},
+            independent_value={"city": "NYC", "revenue": 400.0},
+            comparison_status="verified",
+            explanation="Primary and independent methods agree.",
+        ),
+    )
+
+    app.dependency_overrides[get_orchestrator] = lambda: _FakeOrchestrator(
+        fake_response
+    )
+    try:
+        response = c.post(
+            f"/api/v1/conversations/{conv_id}/analyze",
+            json={"role": "user", "content": "What is total revenue by city?"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_orchestrator, None)
+
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["run_id"] == run_id
+    assert data["status"] == "completed"
+    assert data["assistant_message_id"]
+
+    assert data["table"] == {
+        "columns": ["city", "revenue"],
+        "rows": [["NYC", "400.0"], ["LA", "250.0"]],
+        "truncated": False,
+    }
+    assert data["chart_spec"]["chart_type"] == "bar"
+    assert data["chart_spec"]["title"] == "Revenue by city"
+    assert data["method_details"]["intent"] == "aggregate"
+    assert data["method_details"]["required_columns"] == ["city", "revenue"]
+    assert data["verification"]["comparison_status"] == "verified"
+    assert data["verification"]["metric_name"] == "revenue_by_city"
+
 
