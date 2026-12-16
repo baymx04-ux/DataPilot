@@ -1,15 +1,15 @@
-import * as React from 'react'
+import type { ReactNode } from 'react'
 import { Inbox, Upload } from 'lucide-react'
 
 export interface EmptyStateProps {
   title: string
   description?: string
-  icon?: React.ReactNode
-  action?: React.ReactNode
+  icon?: ReactNode
+  action?: ReactNode
 }
 
 const DEFAULT_ICON = (
-  <Inbox className="w-8 h-8 text-text-muted" />
+  <Inbox className="h-8 w-8 text-text-secondary" aria-hidden="true" />
 )
 
 export function EmptyState({
@@ -19,31 +19,32 @@ export function EmptyState({
   action,
 }: EmptyStateProps) {
   return (
-    <div className="flex flex-col items-center justify-center p-12 text-center">
-      <div className="mb-4">{icon}</div>
-      <h2 className="text-lg font-semibold text-text">{title}</h2>
+    <div className="flex flex-col items-center justify-center p-10 text-center sm:p-12">
+      <div
+        className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-surface-muted"
+        aria-hidden="true"
+      >
+        {icon}
+      </div>
+      <h2 className="text-base font-semibold text-text">{title}</h2>
       {description && (
-        <p className="mt-2 text-text-muted max-w-xs">{description}</p>
+        <p className="mt-1 max-w-sm text-sm text-text-muted">{description}</p>
       )}
-      {action && <div className="mt-6">{action}</div>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
 
 export interface EmptyDatasetStateProps {
-  action?: React.ReactNode
+  action?: ReactNode
 }
 
-export function EmptyDatasetState({
-  action,
-}: EmptyDatasetStateProps) {
+export function EmptyDatasetState({ action }: EmptyDatasetStateProps) {
   return (
     <EmptyState
       title="Start with a CSV file"
-      description="Upload a CSV file to begin analysing your data."
-      icon={
-        <Upload className="w-8 h-8 text-text-muted" />
-      }
+      description="Upload a CSV file to begin analyzing your data."
+      icon={<Upload className="h-6 w-6 text-text-secondary" aria-hidden="true" />}
       action={action}
     />
   )

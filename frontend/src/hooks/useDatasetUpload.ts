@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from 'react'
+import { useState, useCallback, useRef, useEffect } from 'react'
 import {
   datasetsApi,
   handleDatasetError,
@@ -56,6 +56,14 @@ export function useDatasetUpload({
   const [uploadResult, setUploadResult] = useState<DatasetUploadResponse | null>(null)
 
   const maxBytes = maxSizeMB * 1024 * 1024
+
+  // Abort an in-flight upload if the component unmounts.
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort()
+      abortControllerRef.current = null
+    }
+  }, [])
 
   const handleFileSelected = useCallback((file: File) => {
     setSelectedFile(file)

@@ -25,7 +25,7 @@ Button.displayName = 'Button'
 
 export interface IconButtonProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement> {
-  variant?: 'default' | 'ghost' | 'danger'
+  variant?: 'default' | 'secondary' | 'outline' | 'ghost' | 'danger'
   size?: 'default' | 'sm'
 }
 
@@ -41,11 +41,15 @@ const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
     },
     ref
   ) => {
+    const sizeClasses = size === 'sm' ? 'h-8 w-8 p-0' : 'h-9 w-9 p-0'
     return (
       <button
         ref={ref}
         type={type}
-        className={buttonVariants({ variant, size, className })}
+        className={buttonVariants({
+          variant,
+          className: `${sizeClasses} ${className ?? ''}`,
+        })}
         {...props}
       >
         {children}

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { configApi, handleConfigError, type PublicConfig } from '../api/config'
+import { useAuth } from '../contexts/AuthContext'
+import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton } from '../components/ui/skeleton'
+import { LogOut } from 'lucide-react'
 
 function SettingRow({
   label,
@@ -14,12 +17,14 @@ function SettingRow({
   value: string
 }) {
   return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
+    <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+      <div className="min-w-0">
         <p className="text-sm text-text">{label}</p>
-        {description && <p className="text-xs text-text-muted">{description}</p>}
+        {description && (
+          <p className="text-xs text-text-muted">{description}</p>
+        )}
       </div>
-      <span className="shrink-0 text-xs font-medium text-primary text-right">
+      <span className="shrink-0 text-sm font-medium text-text sm:text-right">
         {value}
       </span>
     </div>
@@ -27,6 +32,7 @@ function SettingRow({
 }
 
 export default function SettingsPage() {
+  const { user, logout } = useAuth()
   const [config, setConfig] = useState<PublicConfig | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -49,21 +55,16 @@ export default function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="space-y-6">
-        <Card>
-          <div className="p-6 space-y-4">
-            <Skeleton className="w-40 h-4" />
-            <Skeleton className="w-full h-4" />
-            <Skeleton className="w-full h-4" />
-          </div>
-        </Card>
-        <Card>
-          <div className="p-6 space-y-4">
-            <Skeleton className="w-40 h-4" />
-            <Skeleton className="w-full h-4" />
-            <Skeleton className="w-full h-4" />
-          </div>
-        </Card>
+      <div className="space-y-6" role="status" aria-label="Loading settings">
+        {[0, 1, 2].map((index) => (
+          <Card key={index}>
+            <div className="space-y-4 p-6">
+              <Skeleton className="h-5 w-40" />
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </div>
+          </Card>
+        ))}
       </div>
     )
   }
@@ -83,7 +84,32 @@ export default function SettingsPage() {
     <div className="space-y-6">
       <Card>
         <div className="p-6">
-          <h2 className="text-sm font-semibold text-text mb-4">Application</h2>
+          <h2 className="mb-4 text-base font-semibold text-text">Account</h2>
+          <div className="space-y-4">
+            <SettingRow
+              label="Email address"
+              description="You are signed in with this account."
+              value={user?.email ?? 'Not available'}
+            />
+            <div className="border-t border-border pt-4">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void logout()}
+              >
+                <LogOut className="mr-2 h-4 w-4" aria-hidden="true" />
+                Sign out
+              </Button>
+            </div>
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <div className="p-6">
+          <h2 className="mb-4 text-base font-semibold text-text">
+            Application
+          </h2>
           <div className="space-y-4">
             <SettingRow label="Application name" value={config.app_name} />
           </div>
@@ -92,7 +118,7 @@ export default function SettingsPage() {
 
       <Card>
         <div className="p-6">
-          <h2 className="text-sm font-semibold text-text mb-4">Data</h2>
+          <h2 className="mb-4 text-base font-semibold text-text">Data</h2>
           <div className="space-y-4">
             <SettingRow
               label="Maximum upload size"
@@ -118,7 +144,7 @@ export default function SettingsPage() {
 
       <Card>
         <div className="p-6">
-          <h2 className="text-sm font-semibold text-text mb-4">Analysis</h2>
+          <h2 className="mb-4 text-base font-semibold text-text">Analysis</h2>
           <div className="space-y-4">
             <SettingRow
               label="Default AI model"

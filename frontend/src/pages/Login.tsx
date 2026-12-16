@@ -1,18 +1,26 @@
 import { useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, Link, useLocation } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { Lock, Mail } from 'lucide-react'
+import { AlertCircle, Lock, Mail } from 'lucide-react'
+
+interface LocationState {
+  from?: { pathname?: string }
+}
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { login } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const fromPath =
+    (location.state as LocationState | null)?.from?.pathname || '/dashboard'
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -20,35 +28,39 @@ export default function LoginPage() {
     setLoading(true)
     try {
       await login({ email, password })
-      navigate('/dashboard')
+      navigate(fromPath, { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Login failed')
+      setError(err instanceof Error ? err.message : 'Unable to sign in')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-surface">
-      <Card className="w-full max-w-md p-8">
-        <div className="flex flex-col items-center justify-center mb-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10">
+      <Card className="w-full max-w-md p-6 sm:p-8">
+        <div className="mb-6 flex flex-col items-center text-center">
           <img
             src="/logo/DataPilot_Logo.png"
             alt="DataPilot"
-            className="h-10 w-auto mb-4"
+            className="mb-4 h-10 w-auto"
           />
-          <h1 className="text-xl font-semibold text-text">Log in</h1>
-          <p className="text-sm text-text-muted">
-            Enter your credentials to access DataPilot.
+          <h1 className="text-xl font-semibold text-text">Sign in</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Enter your credentials to continue to DataPilot.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md border border-danger bg-danger-soft">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-danger bg-danger-soft p-3"
+          >
             <div className="flex items-start gap-2">
-              <span className="w-4 h-4 flex-shrink-0 mt-0.5 text-danger">
-                <span className="text-xs">!</span>
-              </span>
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+                aria-hidden="true"
+              />
               <p className="text-sm text-danger">{error}</p>
             </div>
           </div>
@@ -58,23 +70,27 @@ export default function LoginPage() {
           <Input
             label="Email"
             id="email"
+            name="email"
             type="email"
+            autoComplete="email"
             placeholder="name@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
-            icon={<Mail className="w-4 h-4" />}
+            icon={<Mail className="h-4 w-4" aria-hidden="true" />}
           />
           <Input
             label="Password"
             id="password"
+            name="password"
             type="password"
-            placeholder="••••••••"
+            autoComplete="current-password"
+            placeholder="Enter your password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
-            icon={<Lock className="w-4 h-4" />}
+            icon={<Lock className="h-4 w-4" aria-hidden="true" />}
           />
           <Button
             type="submit"
@@ -85,9 +101,12 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-xs text-text-muted text-center">
-          Don't have an account?{' '}
-          <Link to="/register" className="text-primary underline underline-offset-4 hover:text-primary-hover">
+        <p className="mt-6 text-center text-sm text-text-muted">
+          New to DataPilot?{' '}
+          <Link
+            to="/register"
+            className="rounded font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             Create an account
           </Link>
         </p>

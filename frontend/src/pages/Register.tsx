@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { Card } from '../components/ui/card'
 import { Button } from '../components/ui/button'
 import { Input } from '../components/ui/input'
-import { Mail, Lock } from 'lucide-react'
+import { AlertCircle, Mail, Lock } from 'lucide-react'
 
 export default function RegisterPage() {
   const navigate = useNavigate()
@@ -18,42 +18,46 @@ export default function RegisterPage() {
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError(null)
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
     setLoading(true)
     try {
-      if (password !== confirmPassword) {
-        setError('Passwords do not match')
-        return
-      }
       await register({ email, password })
-      navigate('/dashboard')
+      navigate('/dashboard', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Registration failed')
+      setError(err instanceof Error ? err.message : 'Unable to create account')
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-surface">
-      <Card className="w-full max-w-md p-8">
-        <div className="flex flex-col items-center justify-center mb-6">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-canvas px-4 py-10">
+      <Card className="w-full max-w-md p-6 sm:p-8">
+        <div className="mb-6 flex flex-col items-center text-center">
           <img
             src="/logo/DataPilot_Logo.png"
             alt="DataPilot"
-            className="h-10 w-auto mb-4"
+            className="mb-4 h-10 w-auto"
           />
-          <h1 className="text-xl font-semibold text-text">Create account</h1>
-          <p className="text-sm text-text-muted">
-            Join DataPilot to start analysing your data.
+          <h1 className="text-xl font-semibold text-text">Create your account</h1>
+          <p className="mt-1 text-sm text-text-muted">
+            Start analyzing your CSV files with DataPilot.
           </p>
         </div>
 
         {error && (
-          <div className="mb-4 p-3 rounded-md border border-danger bg-danger-soft">
+          <div
+            role="alert"
+            className="mb-4 rounded-md border border-danger bg-danger-soft p-3"
+          >
             <div className="flex items-start gap-2">
-              <span className="w-4 h-4 flex-shrink-0 mt-0.5 text-danger">
-                <span className="text-xs">!</span>
-              </span>
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+                aria-hidden="true"
+              />
               <p className="text-sm text-danger">{error}</p>
             </div>
           </div>
@@ -63,34 +67,41 @@ export default function RegisterPage() {
           <Input
             label="Email"
             id="email"
+            name="email"
             type="email"
+            autoComplete="email"
             placeholder="name@example.com"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
-            icon={<Mail className="w-4 h-4" />}
+            icon={<Mail className="h-4 w-4" aria-hidden="true" />}
           />
           <Input
             label="Password"
             id="password"
+            name="password"
             type="password"
-            placeholder="••••••••"
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
             minLength={8}
-            icon={<Lock className="w-4 h-4" />}
+            hint="Use at least 8 characters."
+            icon={<Lock className="h-4 w-4" aria-hidden="true" />}
           />
           <Input
             label="Confirm password"
             id="confirmPassword"
+            name="confirmPassword"
             type="password"
-            placeholder="••••••••"
+            autoComplete="new-password"
+            placeholder="Re-enter your password"
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             required
             minLength={8}
-            icon={<Lock className="w-4 h-4" />}
+            icon={<Lock className="h-4 w-4" aria-hidden="true" />}
           />
           <Button
             type="submit"
@@ -101,9 +112,12 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-xs text-text-muted text-center">
+        <p className="mt-6 text-center text-sm text-text-muted">
           Already have an account?{' '}
-          <Link to="/login" className="text-primary underline underline-offset-4 hover:text-primary-hover">
+          <Link
+            to="/login"
+            className="rounded font-medium text-primary underline underline-offset-4 hover:text-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          >
             Sign in
           </Link>
         </p>

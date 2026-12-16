@@ -38,17 +38,24 @@ export function MethodDetails({
   if (!hasContent) return null
 
   return (
-    <Card className="border border-border rounded-md p-4 mb-6 bg-surface">
+    <Card className="border border-border rounded-md p-4 bg-surface">
       <button
+        type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="flex items-center justify-between w-full text-left"
+        className="flex w-full items-center justify-between gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         aria-expanded={open}
       >
         <div className="flex items-center gap-2">
           {open ? (
-            <ChevronDown className="w-4 h-4 text-text-muted" />
+            <ChevronDown
+              className="h-4 w-4 text-text-muted"
+              aria-hidden="true"
+            />
           ) : (
-            <ChevronRight className="w-4 h-4 text-text-muted" />
+            <ChevronRight
+              className="h-4 w-4 text-text-muted"
+              aria-hidden="true"
+            />
           )}
           <span className="text-sm font-semibold text-text">
             How this was calculated

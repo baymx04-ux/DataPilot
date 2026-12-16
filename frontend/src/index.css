@@ -4,11 +4,12 @@
   --color-canvas: #F6F7F8;
   --color-surface: #FFFFFF;
   --color-surface-muted: #F1F3F4;
+  --color-surface-muted-hover: #E8ECEE;
   --color-border: #E3E7E9;
   --color-border-strong: #D1D8DC;
   --color-text: #172126;
   --color-text-secondary: #59666D;
-  --color-text-muted: #7B878D;
+  --color-text-muted: #64727A;
   --color-primary: #167D78;
   --color-primary-hover: #116A66;
   --color-primary-soft: #E7F3F1;
@@ -17,24 +18,38 @@
   --color-warning: #A66A16;
   --color-warning-soft: #FBF2E3;
   --color-danger: #B54747;
+  --color-danger-hover: #9C3D3D;
   --color-danger-soft: #FBECEC;
   --color-info: #356D9A;
   --color-info-soft: #EAF2F8;
+  --color-ring: #167D78;
 }
 
-html,
-body,
-#root {
-  height: 100%;
-}
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
 
-body {
-  margin: 0;
-  font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
-    "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-  color: var(--color-text);
-  background-color: var(--color-canvas);
-  -webkit-font-smoothing: antialiased;
+  body {
+    margin: 0;
+    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont,
+      "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    color: var(--color-text);
+    background-color: var(--color-canvas);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

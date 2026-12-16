@@ -37,16 +37,43 @@ const COLOR_PALETTE = [
   '#A66A16', // warning amber
   '#B54747', // danger red
   '#59666D', // secondary grey
-  '#7B878D', // muted grey
+  '#64727A', // muted grey
 ]
+
+const FONT_FAMILY =
+  'ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
 
 function getPlotlyTrace(spec: ChartSpec) {
   const { chart_type, x_column, y_column, data } = spec
 
   if (!data || data.length === 0) return null
 
-  const xValues = data.map((d) => d[x_column!])
-  const yValues = data.map((d) => d[y_column!])
+  if (chart_type === 'pie') {
+    const pairs = data
+      .map((point) => ({
+        label: point[x_column!],
+        value: point[y_column!],
+      }))
+      .filter(
+        (pair): pair is { label: string | number | boolean | null | undefined; value: number } =>
+          typeof pair.value === 'number'
+      )
+    if (pairs.length === 0) return null
+    return {
+      labels: pairs.map((pair) => pair.label),
+      values: pairs.map((pair) => pair.value),
+      type: 'pie',
+      textinfo: 'label+percent',
+      hovertemplate: '%{label}: %{value}<extra></extra>',
+      marker: {
+        colors: COLOR_PALETTE,
+        line: { color: '#FFFFFF', width: 1 },
+      },
+    }
+  }
+
+  const xValues = data.map((point) => point[x_column!])
+  const yValues = data.map((point) => point[y_column!])
 
   const baseTrace = {
     x: xValues,
@@ -55,8 +82,7 @@ function getPlotlyTrace(spec: ChartSpec) {
       color: COLOR_PALETTE[0],
       line: { color: '#FFFFFF', width: 1 },
     },
-    hovertemplate:
-      '%{x}: %{y}<extra></extra>',
+    hovertemplate: '%{x}: %{y}<extra></extra>',
   }
 
   switch (chart_type) {
@@ -90,33 +116,15 @@ function getPlotlyTrace(spec: ChartSpec) {
           line: { color: '#FFFFFF', width: 1 },
         },
       }
-    case 'pie':
-      return {
-        labels: xValues,
-        values: yValues.filter((v) => typeof v === 'number'),
-        type: 'pie',
-        textinfo: 'label+percent',
-        hovertemplate: '%{label}: %{value}<extra></extra>',
-        marker: {
-          colors: COLOR_PALETTE,
-          line: { color: '#FFFFFF', width: 1 },
-        },
-      }
     default:
       return null
   }
 }
 
 function getPlotlyLayout(spec: ChartSpec) {
-  const { chart_type, title, x_column, y_column } = spec
+  const { chart_type, x_column, y_column } = spec
 
   return {
-    title: {
-      text: title ?? '',
-      font: { size: 16, color: '#172126', family: 'Inter, sans-serif' },
-      x: 0.5,
-      xanchor: 'center',
-    },
     xaxis:
       chart_type === 'pie'
         ? { visible: false }
@@ -138,14 +146,18 @@ function getPlotlyLayout(spec: ChartSpec) {
             },
             automargin: true,
           },
-    margin: { t: 60, b: 80, l: 60, r: 40 },
+    margin: { t: 24, b: 80, l: 60, r: 40 },
     paper_bgcolor: 'rgba(0,0,0,0)',
     plot_bgcolor: 'rgba(0,0,0,0)',
-    font: { family: 'Inter, sans-serif', size: 11, color: '#172126' },
+    font: { family: FONT_FAMILY, size: 11, color: '#172126' },
     showlegend: chart_type !== 'pie',
     hovermode: 'closest',
     ...(chart_type === 'pie' ? {} : { autosize: true }),
   } as any
+}
+
+function isNumericValue(value: unknown): boolean {
+  return typeof value === 'number' && Number.isFinite(value)
 }
 
 export function ChartPanel({ spec }: ChartPanelProps) {
@@ -163,15 +175,23 @@ export function ChartPanel({ spec }: ChartPanelProps) {
     return null
   }
 
+  const columns = Object.keys(spec.data[0] ?? {})
+  const numericColumns = columns.map((column) =>
+    spec.data!.every((row) => {
+      const value = row[column]
+      return value === null || value === undefined || isNumericValue(value)
+    }) &&
+    spec.data!.some((row) => isNumericValue(row[column]))
+  )
+  const chartTitle = spec.title ?? 'Chart'
+
   return (
-    <Card className="p-4 mb-6">
-      <h3 className="text-sm font-semibold text-text mb-3">
-        {spec.title ?? 'Chart'}
-      </h3>
+    <Card className="p-4">
+      <h3 className="mb-3 text-sm font-semibold text-text">{chartTitle}</h3>
       <div
         className="h-[320px] w-full"
         role="img"
-        aria-label={`Chart: ${spec.title ?? 'analysis result'}`}
+        aria-label={`Chart: ${chartTitle}`}
       >
         <Plot
           data={[trace]}
@@ -190,11 +210,13 @@ export function ChartPanel({ spec }: ChartPanelProps) {
         <table className="w-full text-left text-sm">
           <thead>
             <tr>
-              {Object.keys(spec.data[0] ?? {}).map((col) => (
+              {columns.map((col, colIdx) => (
                 <th
                   key={col}
                   scope="col"
-                  className="pb-3 font-medium text-text-muted"
+                  className={`pb-3 font-medium text-text-muted ${
+                    numericColumns[colIdx] ? 'text-right' : ''
+                  }`}
                 >
                   {col}
                 </th>
@@ -204,15 +226,22 @@ export function ChartPanel({ spec }: ChartPanelProps) {
           <tbody>
             {spec.data.map((row, rowIdx) => (
               <tr key={rowIdx} className="border-t border-border">
-                {Object.values(row).map((cell, cellIdx) => (
-                  <td
-                    key={cellIdx}
-                    className="py-3 text-text max-w-[120px] truncate"
-                    title={String(cell ?? '')}
-                  >
-                    {cell === null || cell === undefined ? '—' : cell}
-                  </td>
-                ))}
+                {columns.map((column, colIdx) => {
+                  const cell = row[column]
+                  return (
+                    <td
+                      key={colIdx}
+                      className={`max-w-[160px] truncate py-3 text-text ${
+                        numericColumns[colIdx]
+                          ? 'text-right tabular-nums'
+                          : ''
+                      }`}
+                      title={String(cell ?? '')}
+                    >
+                      {cell === null || cell === undefined ? '—' : cell}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>

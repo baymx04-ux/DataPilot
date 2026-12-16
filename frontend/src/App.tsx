@@ -17,16 +17,27 @@ import HelpDocumentationPage from './pages/HelpDocumentation'
 import LoginPage from './pages/Login'
 import RegisterPage from './pages/Register'
 
+function AuthLoading() {
+  return (
+    <div
+      role="status"
+      className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-canvas"
+    >
+      <div
+        className="h-7 w-7 animate-spin rounded-full border-2 border-border border-b-primary"
+        aria-hidden="true"
+      />
+      <span className="text-sm text-text-muted">Loading…</span>
+    </div>
+  )
+}
+
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
   const location = useLocation()
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-surface">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    )
+    return <AuthLoading />
   }
 
   if (!user) {
@@ -40,11 +51,7 @@ function GuestOnly({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth()
 
   if (loading) {
-    return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-surface">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary"></div>
-      </div>
-    )
+    return <AuthLoading />
   }
 
   if (user) {
@@ -59,8 +66,22 @@ function App() {
     <AuthProvider>
       <BrowserRouter>
         <Routes>
-          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-          <Route path="/register" element={<GuestOnly><RegisterPage /></GuestOnly>} />
+          <Route
+            path="/login"
+            element={
+              <GuestOnly>
+                <LoginPage />
+              </GuestOnly>
+            }
+          />
+          <Route
+            path="/register"
+            element={
+              <GuestOnly>
+                <RegisterPage />
+              </GuestOnly>
+            }
+          />
           <Route
             element={
               <RequireAuth>
@@ -68,7 +89,7 @@ function App() {
               </RequireAuth>
             }
           >
-            <Route index element={<Dashboard />} />
+            <Route index element={<Navigate to="dashboard" replace />} />
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="datasets" element={<Datasets />} />
             <Route path="datasets/:datasetId" element={<DatasetDetail />} />
@@ -79,6 +100,7 @@ function App() {
             <Route path="history" element={<History />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="help" element={<HelpDocumentationPage />} />
+            <Route path="*" element={<Navigate to="dashboard" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>

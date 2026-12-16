@@ -39,13 +39,29 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 )
 
-// Response interceptor: normalize errors and handle 401 by redirecting to login.
+// Auth endpoints answer 401 for a signed-out visitor by design; those
+// responses must not trigger a redirect away from guest pages like /register.
+const AUTH_ENDPOINTS = [
+  '/api/v1/auth/me',
+  '/api/v1/auth/login',
+  '/api/v1/auth/register',
+  '/api/v1/auth/logout',
+]
+
+const GUEST_ROUTES = ['/login', '/register']
+
+// Response interceptor: normalize errors and redirect to login only when an
+// authenticated request loses its session.
 api.interceptors.response.use(
   (response) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
-      // Redirect to login if not already there
-      if (typeof window !== 'undefined' && !window.location.pathname.includes('/login')) {
+    if (error.response?.status === 401 && typeof window !== 'undefined') {
+      const requestUrl = error.config?.url ?? ''
+      const isAuthEndpoint = AUTH_ENDPOINTS.some((endpoint) =>
+        requestUrl.includes(endpoint)
+      )
+      const isGuestRoute = GUEST_ROUTES.includes(window.location.pathname)
+      if (!isAuthEndpoint && !isGuestRoute) {
         window.location.href = '/login'
       }
     }

@@ -1,62 +1,80 @@
+import type { ElementType } from 'react'
+import {
+  AlertTriangle,
+  CheckCircle2,
+  CircleDashed,
+  Clock,
+  MinusCircle,
+  ShieldCheck,
+  XCircle,
+} from 'lucide-react'
+import {
+  getStatusDisplay,
+  type StatusIndicatorStatus,
+} from '../../lib/status'
+
 export interface StatusIndicatorProps {
-  status: 'verified' | 'mismatch' | 'not_applicable' | 'unverified' | 'verification_error' | 'ok' | 'error' | 'pending' | 'warning'
+  status: StatusIndicatorStatus
   label?: string
 }
 
-const statusConfig: Record<string, { variant: string; label: string }> = {
-  verified: { variant: 'success', label: 'Verified' },
-  mismatch: { variant: 'danger', label: 'Mismatch' },
-  not_applicable: { variant: 'default', label: 'Not applicable' },
-  unverified: { variant: 'default', label: 'Unverified' },
-  verification_error: { variant: 'danger', label: 'Verification error' },
-  ok: { variant: 'success', label: 'OK' },
-  error: { variant: 'danger', label: 'Error' },
-  pending: { variant: 'warning', label: 'Pending' },
-  warning: { variant: 'warning', label: 'Warning' },
+interface StatusConfig {
+  variant: 'success' | 'danger' | 'warning' | 'neutral'
+  label: string
+  icon: ElementType
 }
 
-export function StatusIndicator({
-  status,
-  label,
-}: StatusIndicatorProps) {
-  const config = statusConfig[status] || statusConfig['unverified']
+const STATUS_CONFIG: Record<StatusIndicatorStatus, StatusConfig> = {
+  verified: { variant: 'success', label: 'Verified', icon: ShieldCheck },
+  ok: { variant: 'success', label: 'OK', icon: CheckCircle2 },
+  mismatch: { variant: 'danger', label: 'Mismatch', icon: XCircle },
+  verification_error: {
+    variant: 'danger',
+    label: 'Verification error',
+    icon: AlertTriangle,
+  },
+  error: { variant: 'danger', label: 'Error', icon: XCircle },
+  pending: { variant: 'warning', label: 'Pending', icon: Clock },
+  warning: { variant: 'warning', label: 'Warning', icon: AlertTriangle },
+  not_applicable: {
+    variant: 'neutral',
+    label: 'Not applicable',
+    icon: MinusCircle,
+  },
+  unverified: { variant: 'neutral', label: 'Unverified', icon: CircleDashed },
+}
+
+const VARIANT_CLASSES: Record<StatusConfig['variant'], string> = {
+  success: 'border-success/30 text-success bg-success-soft',
+  danger: 'border-danger/40 text-danger bg-danger-soft',
+  warning: 'border-warning/30 text-warning bg-warning-soft',
+  neutral: 'border-border text-text-secondary bg-surface-muted',
+}
+
+export function StatusIndicator({ status, label }: StatusIndicatorProps) {
+  const config = STATUS_CONFIG[status] ?? STATUS_CONFIG.unverified
+  const Icon = config.icon
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-xs font-semibold border border-transparent ${
-        config.variant === 'success'
-          ? 'border-success/30 text-success bg-success-soft'
-          : config.variant === 'danger'
-            ? 'border-danger/50 text-danger bg-danger-soft'
-            : config.variant === 'warning'
-              ? 'border-warning/30 text-warning bg-warning-soft'
-              : 'border-border text-text-secondary bg-surface-muted'
-      }`}
-      aria-label={label || config.label}
-      title={label}
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${VARIANT_CLASSES[config.variant]}`}
     >
-      <span
-        className="mr-1.5"
-        aria-hidden="true"
-      >
-        {config.variant === 'success' ? '●' : config.variant === 'danger' ? '●' : '○'}
-      </span>
-      {label || config.label}
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span>{label ?? config.label}</span>
     </span>
   )
 }
 
 export interface AnalysisStatusProps {
-  status: string
+  status: string | null | undefined
   details?: string
 }
 
 export function AnalysisStatus({ status, details }: AnalysisStatusProps) {
+  const display = getStatusDisplay(status)
   return (
-    <div className="flex items-center gap-2">
-      <StatusIndicator status={status as any} label={status} />
-      {details && (
-        <span className="text-xs text-text-muted">{details}</span>
-      )}
+    <div className="flex flex-wrap items-center gap-2">
+      <StatusIndicator status={display.status} label={display.label} />
+      {details && <span className="text-xs text-text-muted">{details}</span>}
     </div>
   )
 }

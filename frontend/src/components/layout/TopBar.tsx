@@ -1,14 +1,13 @@
-import { Menu, LogOut, Mail } from 'lucide-react'
+import { Menu, LogOut } from 'lucide-react'
 import { IconButton } from '../ui/button'
 import { useAuth } from '../../contexts/AuthContext'
 
 interface TopBarProps {
   onMenuToggle: () => void
-  pageTitle?: string
   menuOpen?: boolean
 }
 
-export default function TopBar({ onMenuToggle, pageTitle, menuOpen = false }: TopBarProps) {
+export default function TopBar({ onMenuToggle, menuOpen = false }: TopBarProps) {
   const { user, logout } = useAuth()
 
   const handleLogout = async () => {
@@ -16,33 +15,38 @@ export default function TopBar({ onMenuToggle, pageTitle, menuOpen = false }: To
   }
 
   return (
-    <header className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface">
-      <div className="flex items-center gap-3">
+    <header className="flex shrink-0 items-center justify-between gap-3 border-b border-border bg-surface px-4 py-2.5 lg:px-6">
+      <div className="flex min-w-0 items-center gap-2">
         <IconButton
           variant="ghost"
           onClick={onMenuToggle}
-          aria-label="Toggle navigation"
+          aria-label="Open navigation"
           aria-expanded={menuOpen}
           aria-controls="mobile-navigation"
           className="md:hidden"
         >
-          <Menu className="w-4 h-4" aria-hidden="true" />
+          <Menu className="h-5 w-5" aria-hidden="true" />
         </IconButton>
-        {pageTitle && (
-          <span className="text-sm font-semibold text-text">{pageTitle}</span>
-        )}
+        <span className="text-sm font-semibold text-text md:hidden">
+          DataPilot
+        </span>
       </div>
-      <div className="flex items-center gap-2">
-        <div className="hidden md:flex items-center gap-2 px-3 py-2 rounded-md border border-border bg-surface text-text text-sm font-medium hover:bg-surface-muted transition-colors">
-          <Mail className="w-3 h-3" aria-hidden="true" />
-          <span className="truncate max-w-[120px]">{user?.email}</span>
-        </div>
+      <div className="flex min-w-0 items-center gap-2">
+        {user?.email && (
+          <span
+            className="hidden min-w-0 items-center gap-2 text-sm text-text-secondary md:inline-flex"
+            title={user.email}
+          >
+            <span className="truncate max-w-[220px]">{user.email}</span>
+          </span>
+        )}
         <IconButton
           variant="ghost"
           onClick={handleLogout}
           aria-label="Sign out"
+          title="Sign out"
         >
-          <LogOut className="w-4 h-4" aria-hidden="true" />
+          <LogOut className="h-4 w-4" aria-hidden="true" />
         </IconButton>
       </div>
     </header>

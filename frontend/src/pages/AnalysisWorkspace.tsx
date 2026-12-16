@@ -31,26 +31,14 @@ import {
   Send,
   AlertCircle,
   MessageSquare,
+  Loader2,
 } from 'lucide-react'
-
-function formatDate(isoString: string): string {
-  return new Date(isoString).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
-function formatFileSize(bytes: number | null): string {
-  if (bytes === null || bytes === undefined) return '—'
-  const mb = bytes / (1024 * 1024)
-  if (mb >= 1) return `${mb.toFixed(2)} MB`
-  const kb = bytes / 1024
-  if (kb >= 1) return `${kb.toFixed(2)} KB`
-  return `${bytes} bytes`
-}
+import {
+  formatDateTime,
+  formatFileSize,
+  formatNumber,
+} from '../lib/format'
+import { getStatusDisplay } from '../lib/status'
 
 const MAX_QUESTION_LENGTH = 50_000
 
@@ -71,6 +59,12 @@ function toVerificationStatus(
     : 'not_applicable'
 }
 
+function isNumericCell(value: string): boolean {
+  const trimmed = value.trim()
+  if (!trimmed) return false
+  return /^-?[\d,]+(\.\d+)?%?$/.test(trimmed)
+}
+
 /** Header showing dataset context with a link back to the dataset detail. */
 function DatasetContextHeader({
   dataset,
@@ -79,6 +73,7 @@ function DatasetContextHeader({
   dataset: DatasetDetail
   onBack: () => void
 }) {
+  const datasetStatus = getStatusDisplay(dataset.status)
   return (
     <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
       <Button
@@ -86,21 +81,21 @@ function DatasetContextHeader({
         variant="ghost"
         size="sm"
         onClick={onBack}
-        className="flex-shrink-0"
+        className="shrink-0"
       >
-        <ChevronLeft className="w-4 h-4 mr-2" />
+        <ChevronLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
         Back to dataset
       </Button>
       <div className="min-w-0 flex-1 basis-60">
         <h1
-          className="truncate text-xl font-semibold text-text"
+          className="truncate text-2xl font-semibold text-text"
           title={dataset.name}
         >
           {dataset.name}
         </h1>
         {dataset.original_filename !== dataset.name && (
           <p
-            className="truncate text-xs text-text-muted"
+            className="truncate text-sm text-text-muted"
             title={dataset.original_filename}
           >
             {dataset.original_filename}
@@ -112,27 +107,14 @@ function DatasetContextHeader({
           {formatFileSize(dataset.file_size_bytes)}
         </Badge>
         <Badge variant="outline" className="text-xs">
-          {dataset.row_count ?? '—'} rows
+          {formatNumber(dataset.row_count)} rows
         </Badge>
         <Badge variant="outline" className="text-xs">
-          {dataset.column_count ?? '—'} cols
+          {formatNumber(dataset.column_count)} columns
         </Badge>
         <StatusIndicator
-          status={
-            dataset.status === 'uploaded'
-              ? 'ok'
-              : (dataset.status as
-                  | 'verified'
-                  | 'mismatch'
-                  | 'not_applicable'
-                  | 'unverified'
-                  | 'verification_error'
-                  | 'ok'
-                  | 'error'
-                  | 'pending'
-                  | 'warning')
-          }
-          label={dataset.status}
+          status={datasetStatus.status}
+          label={datasetStatus.label}
         />
       </div>
     </div>
@@ -154,14 +136,21 @@ function ResultsCanvas({
   if (loading) {
     return (
       <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-md bg-surface-muted text-text-secondary">
-            <FileText className="w-5 h-5" />
+        <div className="mb-4 flex items-center gap-3">
+          <div className="rounded-md bg-surface-muted p-2 text-text-secondary">
+            <FileText className="h-5 w-5" aria-hidden="true" />
           </div>
           <h2 className="text-sm font-semibold text-text">Analysis results</h2>
         </div>
-        <Skeleton className="w-3/4 h-6 mb-3" />
-        <Skeleton className="w-1/2 h-4 mb-3" />
+        <p
+          role="status"
+          className="mb-4 flex items-center gap-2 text-sm text-text-secondary"
+        >
+          <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+          Analyzing your question. This can take a moment.
+        </p>
+        <Skeleton className="mb-3 h-6 w-3/4" />
+        <Skeleton className="mb-3 h-4 w-1/2" />
         <SkeletonTable rows={4} columns={4} />
       </Card>
     )
@@ -170,17 +159,18 @@ function ResultsCanvas({
   if (error) {
     return (
       <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
-        <div className="flex items-center gap-3 mb-4">
-          <div className="p-2 rounded-md bg-surface-muted text-text-secondary">
-            <FileText className="w-5 h-5" />
+        <div className="mb-4 flex items-center gap-3">
+          <div className="rounded-md bg-surface-muted p-2 text-text-secondary">
+            <FileText className="h-5 w-5" aria-hidden="true" />
           </div>
           <h2 className="text-sm font-semibold text-text">Analysis results</h2>
         </div>
         <ErrorState
-          title="Analysis failed"
-          description="The analysis could not be completed. Please try again."
+          title="Analysis could not be completed"
+          description="The analysis did not finish. You can retry or rephrase your question."
           error={error}
           onRetry={onRetry}
+          retryLabel="Retry analysis"
         />
       </Card>
     )
@@ -189,31 +179,39 @@ function ResultsCanvas({
   if (!result) {
     return (
       <Card className="flex h-full min-h-0 flex-col items-center justify-center overflow-hidden p-6">
-        <div className="p-3 rounded-md bg-surface-muted text-text-secondary">
-          <FileText className="w-6 h-6" />
+        <div className="rounded-md bg-surface-muted p-3 text-text-secondary">
+          <FileText className="h-6 w-6" aria-hidden="true" />
         </div>
-        <h2 className="text-sm font-semibold text-text mt-4">
+        <h2 className="mt-4 text-sm font-semibold text-text">
           No analysis yet
         </h2>
-        <p className="text-xs text-text-muted max-w-xs text-center mt-2">
+        <p className="mt-2 max-w-xs text-center text-sm text-text-muted">
           Ask a question about this dataset to start an analysis.
         </p>
       </Card>
     )
   }
 
+  const tableColumns = result.table.columns
+  const numericColumns = tableColumns.map((_, colIdx) => {
+    const cells = result.table.rows
+      .map((row) => row[colIdx] ?? '')
+      .filter((cell) => cell.trim().length > 0)
+    return cells.length > 0 && cells.every((cell) => isNumericCell(cell))
+  })
+
   return (
     <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="p-2 rounded-md bg-primary-soft text-primary">
-          <FileText className="w-5 h-5" />
+      <div className="mb-4 flex items-center gap-3">
+        <div className="rounded-md bg-primary-soft p-2 text-primary">
+          <FileText className="h-5 w-5" aria-hidden="true" />
         </div>
         <h2 className="text-sm font-semibold text-text">Analysis results</h2>
       </div>
 
-      <div className="-mr-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable]">
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 [scrollbar-gutter:stable]">
         {/* Direct answer (React escapes text; newlines preserved) */}
-        <div className="text-sm text-text leading-relaxed max-w-none">
+        <div className="max-w-none text-sm leading-relaxed text-text">
           <p className="whitespace-pre-wrap">{result.answer}</p>
         </div>
 
@@ -231,16 +229,18 @@ function ResultsCanvas({
 
         {/* Result table — rendered only when the sandbox result is tabular */}
         {result.table.columns.length > 0 && (
-          <Card className="p-0 mb-6">
+          <Card>
             <div className="overflow-x-auto p-4">
               <table className="w-full text-left text-sm">
                 <thead>
                   <tr>
-                    {result.table.columns.map((col) => (
+                    {tableColumns.map((col, colIdx) => (
                       <th
                         key={col}
                         scope="col"
-                        className="pb-2 font-medium text-text-muted"
+                        className={`pb-2 font-medium text-text-muted ${
+                          numericColumns[colIdx] ? 'text-right' : ''
+                        }`}
                       >
                         {col}
                       </th>
@@ -253,7 +253,11 @@ function ResultsCanvas({
                       {row.map((cell, cellIdx) => (
                         <td
                           key={cellIdx}
-                          className="py-3 text-text max-w-[150px] truncate"
+                          className={`max-w-[180px] truncate py-3 text-text ${
+                            numericColumns[cellIdx]
+                              ? 'text-right tabular-nums'
+                              : ''
+                          }`}
                           title={cell}
                         >
                           {cell}
@@ -288,19 +292,20 @@ function ResultsCanvas({
   )
 }
 
-/** Individual message bubble in the conversation thread. */
+/** Individual message in the conversation thread. */
 function MessageBubble({ message }: { message: MessageRead }) {
   const isUser = message.role === 'user'
   const content = message.content?.trim()
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`min-w-0 max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${
+        className={`min-w-0 max-w-[90%] rounded-lg px-3.5 py-2.5 text-sm ${
           isUser
-            ? 'rounded-br-sm bg-primary-soft text-primary'
+            ? 'rounded-br-sm border border-primary/20 bg-primary-soft text-text'
             : 'rounded-bl-sm border border-border bg-surface text-text'
         }`}
       >
+        <p className="sr-only">{isUser ? 'You' : 'DataPilot'}</p>
         {content ? (
           <p className="whitespace-pre-wrap break-words leading-relaxed">
             {message.content}
@@ -310,12 +315,8 @@ function MessageBubble({ message }: { message: MessageRead }) {
             No message content was recorded.
           </p>
         )}
-        <p
-          className={`mt-1 text-[11px] ${
-            isUser ? 'text-primary/70' : 'text-text-muted'
-          }`}
-        >
-          {formatDate(message.created_at)}
+        <p className="mt-1 text-[11px] text-text-secondary">
+          {formatDateTime(message.created_at)}
         </p>
       </div>
     </div>
@@ -329,10 +330,11 @@ function ConversationThread({
   disabled,
 }: {
   messages: MessageRead[]
-  onAsk: (question: string) => void
+  onAsk: (question: string) => Promise<boolean>
   disabled: boolean
 }) {
   const [question, setQuestion] = useState('')
+  const [submitting, setSubmitting] = useState(false)
   const messagesRef = useRef<HTMLDivElement>(null)
 
   // Keep the newest message visible whenever messages are added or loaded.
@@ -343,12 +345,20 @@ function ConversationThread({
     }
   }, [messages.length])
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const busy = disabled || submitting
+
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     const trimmed = question.trim()
-    if (!trimmed || disabled) return
-    onAsk(trimmed)
-    setQuestion('')
+    if (!trimmed || busy) return
+    setSubmitting(true)
+    try {
+      const sent = await onAsk(trimmed)
+      // Preserve the draft if the request failed so it can be retried.
+      if (sent) setQuestion('')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   const atLimit = question.length >= MAX_QUESTION_LENGTH
@@ -374,7 +384,7 @@ function ConversationThread({
         ref={messagesRef}
         role="log"
         aria-label="Conversation messages"
-        className="min-h-0 max-h-[55vh] flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] md:max-h-none"
+        className="max-h-[55vh] min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] md:max-h-none"
       >
         {messages.length === 0 ? (
           <div className="flex h-full min-h-[8rem] items-center justify-center text-center">
@@ -390,39 +400,72 @@ function ConversationThread({
       </div>
 
       <form
-        onSubmit={handleSubmit}
+        onSubmit={(event) => void handleSubmit(event)}
         className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-5 py-4"
       >
         <Textarea
           id="question-composer"
-          label="Ask a question about this dataset"
+          label="Your question"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
-          disabled={disabled}
+          disabled={busy}
           maxLength={MAX_QUESTION_LENGTH}
-          placeholder="e.g. What is the average revenue by product?"
-          className="max-h-48 min-h-[96px] resize-y md:min-h-[112px]"
+          placeholder="Ask a question about this dataset…"
+          className="min-h-[96px] max-h-48 resize-y md:min-h-[112px]"
         />
         <div className="flex items-center justify-between gap-3">
-          <p
-            className={`text-xs ${
-              atLimit ? 'text-danger' : 'text-text-muted'
-            }`}
-          >
-            {question.length.toLocaleString()} /{' '}
-            {MAX_QUESTION_LENGTH.toLocaleString()} characters
-          </p>
-          <Button
-            type="submit"
-            disabled={disabled || question.trim().length === 0}
-            className="flex-shrink-0"
-          >
-            <Send className="h-4 w-4 mr-2" aria-hidden="true" />
-            {disabled ? 'Sending…' : 'Send'}
+          {question.length > 0 ? (
+            <p
+              className={`text-xs tabular-nums ${
+                atLimit ? 'text-danger' : 'text-text-muted'
+              }`}
+            >
+              {question.length.toLocaleString()} /{' '}
+              {MAX_QUESTION_LENGTH.toLocaleString()} characters
+            </p>
+          ) : (
+            <span />
+          )}
+          <Button type="submit" disabled={busy || question.trim().length === 0}>
+            {busy ? (
+              <Loader2
+                className="mr-2 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <Send className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+              {busy ? 'Analyzing…' : 'Send'}
           </Button>
         </div>
       </form>
     </Card>
+  )
+}
+
+function WorkspaceSkeleton() {
+  return (
+    <div className="space-y-6" role="status" aria-label="Loading workspace">
+      <div className="flex flex-wrap items-center gap-3">
+        <Skeleton className="h-8 w-36" />
+        <div className="space-y-2">
+          <Skeleton className="h-6 w-56" />
+          <Skeleton className="h-3 w-40" />
+        </div>
+      </div>
+      <div className="grid gap-6 md:grid-cols-12">
+        <Card className="p-6 md:col-span-7">
+          <Skeleton className="mb-4 h-5 w-40" />
+          <Skeleton className="mb-3 h-4 w-3/4" />
+          <SkeletonTable rows={5} columns={4} />
+        </Card>
+        <Card className="p-5 md:col-span-5">
+          <Skeleton className="mb-4 h-5 w-32" />
+          <Skeleton className="mb-3 h-16 w-full" />
+          <Skeleton className="h-24 w-full" />
+        </Card>
+      </div>
+    </div>
   )
 }
 
@@ -433,12 +476,16 @@ export default function AnalysisWorkspace() {
   const navigate = useNavigate()
 
   const [dataset, setDataset] = useState<DatasetDetail | null>(null)
+  const [loadingDataset, setLoadingDataset] = useState(true)
   const [conversation, setConversation] = useState<ConversationRead | null>(
     null
   )
   const [messages, setMessages] = useState<MessageRead[]>([])
   const [result, setResult] = useState<AnalysisResultView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [conversationError, setConversationError] = useState<string | null>(
+    null
+  )
   const [analysisError, setAnalysisError] = useState<string | null>(null)
   const [failedQuestion, setFailedQuestion] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
@@ -449,6 +496,8 @@ export default function AnalysisWorkspace() {
   const loadDataset = useCallback(async () => {
     if (!datasetId) return
     const requestId = ++datasetRequestRef.current
+    setLoadingDataset(true)
+    setError(null)
     try {
       const detail = await datasetsApi.get(datasetId)
       if (requestId !== datasetRequestRef.current) return
@@ -456,12 +505,17 @@ export default function AnalysisWorkspace() {
     } catch (err) {
       if (requestId !== datasetRequestRef.current) return
       setError(handleDatasetError(err).message)
+    } finally {
+      if (requestId === datasetRequestRef.current) {
+        setLoadingDataset(false)
+      }
     }
   }, [datasetId])
 
   const loadConversation = useCallback(async () => {
     if (!datasetId) return
     const requestId = ++conversationRequestRef.current
+    setConversationError(null)
     try {
       let target: ConversationRead | null = null
       if (conversationParam) {
@@ -470,7 +524,9 @@ export default function AnalysisWorkspace() {
         if (target.dataset_id !== datasetId) {
           setConversation(null)
           setMessages([])
-          setError('The requested conversation does not belong to this dataset.')
+          setConversationError(
+            'The requested conversation does not belong to this dataset.'
+          )
           return
         }
       } else {
@@ -492,12 +548,13 @@ export default function AnalysisWorkspace() {
       if (requestId !== conversationRequestRef.current) return
       setConversation(null)
       setMessages([])
-      setError(handleConversationError(err).message)
+      setConversationError(handleConversationError(err).message)
     }
   }, [datasetId, conversationParam])
 
   useEffect(() => {
     setError(null)
+    setConversationError(null)
     setResult(null)
     setAnalysisError(null)
     setFailedQuestion(null)
@@ -512,11 +569,11 @@ export default function AnalysisWorkspace() {
   }, [loadDataset, loadConversation])
 
   const handleAsk = useCallback(
-    async (question: string) => {
-      if (!datasetId) return
+    async (question: string): Promise<boolean> => {
+      if (!datasetId) return false
 
-      setError(null)
       setAnalysisError(null)
+      setConversationError(null)
       setResult(null)
       setSending(true)
 
@@ -527,9 +584,8 @@ export default function AnalysisWorkspace() {
         if (!conv) {
           const created = await conversationsApi.create({
             dataset_id: datasetId,
-            title: question.length > 40
-              ? `${question.slice(0, 37)}…`
-              : question,
+            title:
+              question.length > 40 ? `${question.slice(0, 37)}…` : question,
           })
           conv = created
           setConversation(created)
@@ -572,9 +628,11 @@ export default function AnalysisWorkspace() {
           setFailedQuestion(question)
           setAnalysisError(
             analysisResult.error_message ??
-              `Analysis ${analysisResult.status}. Run ID: ${analysisResult.run_id}`
+              `The analysis ${getStatusDisplay(
+                analysisResult.status
+              ).label.toLowerCase()} before returning an answer. Run ID: ${analysisResult.run_id}`
           )
-          return
+          return false
         }
 
         // Map the backend analysis result into the workspace view. Every
@@ -585,7 +643,7 @@ export default function AnalysisWorkspace() {
           answer:
             analysisResult.answer ??
             analysisResult.error_message ??
-            'No answer returned.',
+            'No answer was returned.',
           table:
             analysisResult.table ?? { columns: [], rows: [], truncated: false },
           verificationStatus: toVerificationStatus(
@@ -594,7 +652,7 @@ export default function AnalysisWorkspace() {
           verificationExplanation:
             verification?.explanation ??
             analysisResult.error_message ??
-            `Analysis ${analysisResult.status}. Run ID: ${analysisResult.run_id}`,
+            `Analysis status: ${getStatusDisplay(analysisResult.status).label}. Run ID: ${analysisResult.run_id}`,
           verificationMetricName: verification?.metric_name ?? null,
           verificationPrimaryValue: verification?.primary_value ?? null,
           verificationIndependentValue:
@@ -604,6 +662,7 @@ export default function AnalysisWorkspace() {
         }
         setResult(view)
         setFailedQuestion(null)
+        return true
       } catch (err) {
         // Remove the optimistic message; the backend never persisted it.
         if (optimisticId) {
@@ -613,6 +672,7 @@ export default function AnalysisWorkspace() {
         }
         setFailedQuestion(question)
         setAnalysisError(handleConversationError(err).message)
+        return false
       } finally {
         setSending(false)
       }
@@ -627,7 +687,6 @@ export default function AnalysisWorkspace() {
         description="Please check your connection and try again."
         error={error}
         onRetry={() => {
-          setError(null)
           void loadDataset()
           void loadConversation()
         }}
@@ -635,21 +694,36 @@ export default function AnalysisWorkspace() {
     )
   }
 
-  if (!dataset) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center">
-        <Skeleton className="w-48 h-6" />
-      </div>
-    )
+  if (loadingDataset || !dataset) {
+    return <WorkspaceSkeleton />
   }
 
   return (
-    <div className="space-y-0">
+    <div>
       {/* Dataset context header */}
       <DatasetContextHeader
         dataset={dataset}
         onBack={() => navigate(`/datasets/${datasetId}`)}
       />
+
+      {/* Non-fatal conversation load error */}
+      {conversationError && (
+        <div
+          role="alert"
+          className="mb-4 flex items-start gap-2 rounded-md border border-danger bg-danger-soft p-3"
+        >
+          <AlertCircle
+            className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+            aria-hidden="true"
+          />
+          <div className="text-sm text-danger">
+            <p>{conversationError}</p>
+            <p className="mt-1 text-xs">
+              You can still ask a new question below.
+            </p>
+          </div>
+        </div>
+      )}
 
       <div className="grid min-w-0 gap-6 md:h-[calc(100dvh-14rem)] md:min-h-[32rem] md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
         {/* Results canvas — larger area, more visual emphasis */}
@@ -677,16 +751,6 @@ export default function AnalysisWorkspace() {
           />
         </div>
       </div>
-
-      {/* Global error banner (non-fatal, e.g. conversation load failure) */}
-      {error && !result && !sending && (
-        <div className="mt-4 p-3 rounded-md border border-danger bg-danger-soft">
-          <div className="flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5 text-danger" />
-            <p className="text-sm text-danger">{error}</p>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
