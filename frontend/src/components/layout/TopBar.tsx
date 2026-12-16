@@ -5,9 +5,10 @@ import { useAuth } from '../../contexts/AuthContext'
 interface TopBarProps {
   onMenuToggle: () => void
   pageTitle?: string
+  menuOpen?: boolean
 }
 
-export default function TopBar({ onMenuToggle, pageTitle }: TopBarProps) {
+export default function TopBar({ onMenuToggle, pageTitle, menuOpen = false }: TopBarProps) {
   const { user, logout } = useAuth()
 
   const handleLogout = async () => {
@@ -21,7 +22,8 @@ export default function TopBar({ onMenuToggle, pageTitle }: TopBarProps) {
           variant="ghost"
           onClick={onMenuToggle}
           aria-label="Toggle navigation"
-          aria-expanded="false"
+          aria-expanded={menuOpen}
+          aria-controls="mobile-navigation"
           className="md:hidden"
         >
           <Menu className="w-4 h-4" aria-hidden="true" />

@@ -5,14 +5,15 @@ import {
   type DatasetListItem,
 } from '../api/datasets'
 import {
-  conversationsApi,
-  type ConversationRead,
+  conversationHistoryApi,
+  type ConversationHistoryItem,
 } from '../api/conversations'
 import { Card } from '../components/ui/card'
 import { ErrorState } from '../components/ui/error-state'
 import { Skeleton, SkeletonTable } from '../components/ui/skeleton'
 import { Database, Clock, CloudUpload } from 'lucide-react'
 import { UploadCSV } from '../components/upload/UploadCSV'
+
 function formatDate(isoString: string): string {
   return new Date(isoString).toLocaleDateString(undefined, {
     month: 'short',
@@ -26,13 +27,9 @@ function formatNumber(value: number | null): string {
   return new Intl.NumberFormat().format(value)
 }
 
-function truncateId(id: string): string {
-  return id.length > 8 ? `${id.slice(0, 8)}…` : id
-}
-
 export default function Dashboard() {
   const [datasets, setDatasets] = useState<DatasetListItem[] | null>(null)
-  const [conversations, setConversations] = useState<ConversationRead[] | null>(
+  const [analyses, setAnalyses] = useState<ConversationHistoryItem[] | null>(
     null
   )
   const [loading, setLoading] = useState(true)
@@ -42,12 +39,12 @@ export default function Dashboard() {
     setLoading(true)
     setError(null)
     try {
-      const [datasetsResponse, conversationsList] = await Promise.all([
+      const [datasetsResponse, historyItems] = await Promise.all([
         datasetsApi.list(),
-        conversationsApi.list(),
+        conversationHistoryApi.list(),
       ])
       setDatasets(datasetsResponse.items)
-      setConversations(conversationsList)
+      setAnalyses(historyItems)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load dashboard data')
     } finally {
@@ -60,7 +57,7 @@ export default function Dashboard() {
   }, [loadData])
 
   const datasetCount = datasets?.length ?? 0
-  const analysisCount = conversations?.length ?? 0
+  const analysisCount = analyses?.length ?? 0
   const hasData = datasetCount > 0 || analysisCount > 0
 
   if (loading) {
@@ -118,7 +115,7 @@ export default function Dashboard() {
                   <Clock className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-xs text-text-muted">Analyses run</p>
+                  <p className="text-xs text-text-muted">Analysis sessions</p>
                   <p className="text-xl font-semibold text-text">
                     {formatNumber(analysisCount)}
                   </p>
@@ -207,27 +204,35 @@ export default function Dashboard() {
                 </h2>
               </div>
               <div className="p-4 space-y-3">
-                {conversations?.slice(0, 5).map((conv) => (
-                  <div
-                    key={conv.id}
-                    className="p-3 rounded-md border border-border bg-surface hover:bg-surface-muted transition-colors"
+                {analyses?.slice(0, 5).map((analysis) => (
+                  <Link
+                    key={analysis.id}
+                    to={`/datasets/${analysis.dataset_id}/analysis?conversation=${analysis.id}`}
+                    className="block p-3 rounded-md border border-border bg-surface hover:bg-surface-muted transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
-                    <div className="flex justify-between items-start">
-                      <div>
-                        <p className="text-sm font-medium text-text">
-                          {conv.title || 'Untitled analysis'}
+                    <div className="flex justify-between items-start gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-text truncate">
+                          {analysis.title || 'Untitled analysis'}
                         </p>
-                        <p className="text-xs text-text-muted truncate max-w-xs">
-                          Dataset: {truncateId(conv.dataset_id)}
+                        <p className="text-xs text-text-muted truncate">
+                          Dataset: {analysis.dataset_name}
                         </p>
+                        {(analysis.analysis_question ??
+                          analysis.latest_message_preview) && (
+                          <p className="mt-1 text-xs text-text-muted truncate">
+                            {analysis.analysis_question ??
+                              analysis.latest_message_preview}
+                          </p>
+                        )}
                       </div>
-                      <p className="text-xs text-text-muted">
-                        {formatDate(conv.created_at)}
+                      <p className="shrink-0 text-xs text-text-muted">
+                        {formatDate(analysis.updated_at ?? analysis.created_at)}
                       </p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
-                {(conversations?.length ?? 0) === 0 && (
+                {(analyses?.length ?? 0) === 0 && (
                   <p className="text-xs text-text-muted text-center py-4">
                     No analyses yet.
                   </p>
@@ -235,20 +240,20 @@ export default function Dashboard() {
               </div>
             </Card>
           </div>
-          </>
-        )}
+        </>
+      )}
 
-        {!hasData && (
-          <div className="text-center py-12">
-            <div className="w-16 h-16 rounded-full bg-surface-muted flex items-center justify-center mx-auto mb-4">
-              <CloudUpload className="w-8 h-8 text-text-muted" />
-            </div>
-            <h2 className="text-sm font-semibold text-text mb-2">No datasets yet</h2>
-            <p className="text-xs text-text-muted">
-              Upload your first CSV file above to get started.
-            </p>
+      {!hasData && (
+        <div className="text-center py-12">
+          <div className="w-16 h-16 rounded-full bg-surface-muted flex items-center justify-center mx-auto mb-4">
+            <CloudUpload className="w-8 h-8 text-text-muted" />
           </div>
-        )}
-      </div>
+          <h2 className="text-sm font-semibold text-text mb-2">No datasets yet</h2>
+          <p className="text-xs text-text-muted">
+            Upload your first CSV file above to get started.
+          </p>
+        </div>
+      )}
+    </div>
   )
 }

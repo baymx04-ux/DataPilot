@@ -29,6 +29,8 @@ Design principles (IMPLEMENTATION_PLAN.md Sections 9.1-9.4):
 
 from __future__ import annotations
 
+import asyncio
+import inspect
 import json
 import logging
 import uuid
@@ -44,6 +46,9 @@ from app.database.models.dataset import Dataset
 from app.database.models.execution_log import ExecutionLog
 from app.database.models.message import Message
 from app.database.models.user import User
+from app.database.models.verification_result import (
+    VerificationResult as VerificationResultRecord,
+)
 from app.services.ai.code_generator import CodeGenerationService
 from app.services.ai.exceptions import (
     CodeGenerationError,
@@ -61,13 +66,24 @@ from app.services.ai.planner import (
 from app.services.ai.schemas import CodeGenerationResponse
 from app.services.ai.schemas import PlanResponse
 from app.services.cache.service import CacheService
+from app.services.datasets.service import (
+    ensure_dataset_profile,
+    extract_sample_values,
+    parse_json_field,
+    profile_needs_refresh,
+)
 from app.services.orchestrator.response_composer import ResponseComposer
 from app.services.orchestrator.result_view import (
     build_method_details,
     build_table,
     build_verification_details,
 )
-from app.services.orchestrator.schemas import AnalysisRunResponse
+from app.services.orchestrator.schemas import (
+    AnalysisRunResponse,
+    MethodDetails,
+    TableData,
+    VerificationDetails,
+)
 from app.services.sandbox.exceptions import (
     SandboxConfigurationError,
     SandboxError,
@@ -76,7 +92,11 @@ from app.services.sandbox.exceptions import (
     SandboxTimeoutError,
 )
 from app.services.sandbox.manager import SandboxManager
-from app.services.sandbox.output import SandboxOutput, validate_sandbox_output
+from app.services.sandbox.output import (
+    ChartSpec,
+    SandboxOutput,
+    validate_sandbox_output,
+)
 from app.services.verification.service import VerificationResult, VerificationService
 
 logger = logging.getLogger(__name__)
@@ -158,6 +178,7 @@ class OrchestratorService:
             status="queued",
             question=question,
             attempt_count=0,
+            started_at=datetime.now(timezone.utc),
         )
         db.add(analysis_run)
         db.flush()
@@ -179,6 +200,72 @@ class OrchestratorService:
             )
             analysis_run.completed_at = datetime.now(timezone.utc)
             db.add(analysis_run)
+
+            raw_table = cached_answer.get("table")
+            cached_table = (
+                TableData.model_validate(raw_table) if raw_table else None
+            )
+            raw_chart = cached_answer.get("chart_spec")
+            cached_chart = (
+                ChartSpec.model_validate(raw_chart) if raw_chart else None
+            )
+            raw_methods = cached_answer.get("method_details")
+            cached_methods = (
+                MethodDetails.model_validate(raw_methods) if raw_methods else None
+            )
+            raw_verification = cached_answer.get("verification")
+            cached_verification = (
+                VerificationDetails.model_validate(raw_verification)
+                if raw_verification
+                else None
+            )
+
+            # Persist the verification evidence attached to the cached
+            # result so the verification endpoint stays consistent.
+            verification_record = cached_answer.get("verification_record")
+            if isinstance(verification_record, dict):
+                db.add(
+                    VerificationResultRecord(
+                        id=uuid.uuid4(),
+                        analysis_run_id=analysis_run.id,
+                        metric_name=str(
+                            verification_record.get("metric_name", "unknown")
+                        ),
+                        primary_method=verification_record.get(
+                            "primary_method"
+                        ),
+                        independent_method=verification_record.get(
+                            "independent_method"
+                        ),
+                        primary_value_json=verification_record.get(
+                            "primary_value_json"
+                        ),
+                        independent_value_json=verification_record.get(
+                            "independent_value_json"
+                        ),
+                        comparison_status=str(
+                            verification_record.get(
+                                "comparison_status",
+                                analysis_run.verification_status or "unverified",
+                            )
+                        ),
+                        tolerance_json=verification_record.get(
+                            "tolerance_json"
+                        ),
+                        explanation=verification_record.get("explanation"),
+                    )
+                )
+
+            cached_code = cached_answer.get("generated_code") or ""
+            if cached_code:
+                await self._record_execution_log(
+                    db=db,
+                    analysis_run=analysis_run,
+                    attempt_number=analysis_run.attempt_count,
+                    generated_code=cached_code,
+                    execution_status="cached",
+                )
+
             db.commit()
             return AnalysisRunResponse(
                 run_id=str(analysis_run.id),
@@ -188,6 +275,10 @@ class OrchestratorService:
                 error_message=None,
                 attempt_count=analysis_run.attempt_count,
                 conversation_id=str(conversation.id),
+                table=cached_table,
+                chart_spec=cached_chart,
+                method_details=cached_methods,
+                verification=cached_verification,
             )
 
         try:
@@ -219,8 +310,11 @@ class OrchestratorService:
 
         # ── INSPECT ──────────────────────────────────────────────────
         # Load dataset schema/profile (structural metadata only)
-        schema = dataset.schema_json or {}
-        sample_values = dataset.profile_json or {}
+        schema = parse_json_field(dataset.schema_json)
+        profile = parse_json_field(dataset.profile_json)
+        if profile_needs_refresh(dataset):
+            schema, profile = ensure_dataset_profile(db, dataset)
+        sample_values = extract_sample_values(profile)
 
         # Enforce ownership: dataset must belong to the authenticated user
         if dataset.user_id != user.id:
@@ -367,12 +461,29 @@ class OrchestratorService:
                 # Submit to trusted sandbox manager. All container
                 # restrictions are enforced by SandboxManager.
                 try:
-                    sandbox_output: SandboxOutput = (
-                        await self._sandbox_manager.run_analysis(
+                    if inspect.iscoroutinefunction(
+                        self._sandbox_manager.run_analysis
+                    ):
+                        raw_sandbox_result = (
+                            await self._sandbox_manager.run_analysis(
+                                user=user,
+                                dataset=dataset,
+                                code=code_response.code,
+                            )
+                        )
+                    else:
+                        raw_sandbox_result = await asyncio.to_thread(
+                            self._sandbox_manager.run_analysis,
                             user=user,
                             dataset=dataset,
                             code=code_response.code,
                         )
+                        if inspect.isawaitable(raw_sandbox_result):
+                            raw_sandbox_result = await raw_sandbox_result
+                    sandbox_output: SandboxOutput = (
+                        raw_sandbox_result
+                        if isinstance(raw_sandbox_result, SandboxOutput)
+                        else SandboxOutput.model_validate(raw_sandbox_result)
                     )
                 except SandboxTimeoutError as exc:
                     last_error = exc
@@ -491,6 +602,32 @@ class OrchestratorService:
                     verification_result_obj = verification_result
                     verification_status = verification_result.comparison_status
 
+                    # Persist the verification evidence for audit and for
+                    # the /analysis/{run_id}/verification endpoint.
+                    db.add(
+                        VerificationResultRecord(
+                            id=uuid.uuid4(),
+                            analysis_run_id=analysis_run.id,
+                            metric_name=verification_result.metric_name,
+                            primary_method=verification_result.primary_method,
+                            independent_method=(
+                                verification_result.independent_method
+                            ),
+                            primary_value_json=(
+                                verification_result.primary_value_json
+                            ),
+                            independent_value_json=(
+                                verification_result.independent_value_json
+                            ),
+                            comparison_status=(
+                                verification_result.comparison_status
+                            ),
+                            tolerance_json=verification_result.tolerance_json,
+                            explanation=verification_result.explanation,
+                        )
+                    )
+                    db.flush()
+
                 # ── RESPOND ──────────────────────────────────────────
                 # Compose response only from actual execution output and
                 # verification evidence using the dedicated composer.
@@ -518,6 +655,20 @@ class OrchestratorService:
                 )
 
                 # ── FINISH ───────────────────────────────────────────
+                # Persist the successful attempt's code and execution
+                # evidence so /analysis/{run_id}/code is available.
+                await self._record_execution_log(
+                    db=db,
+                    analysis_run=analysis_run,
+                    attempt_number=attempt,
+                    generated_code=code_response.code,
+                    stdout=sandbox_output.stdout,
+                    stderr=sandbox_output.stderr,
+                    exit_code=sandbox_output.exit_code,
+                    duration_ms=sandbox_output.duration_ms,
+                    execution_status="success",
+                )
+
                 # Persist run status and results
                 analysis_run.status = "completed"
                 analysis_run.final_answer = answer
@@ -540,6 +691,35 @@ class OrchestratorService:
                         answer={
                             "answer": answer,
                             "verification_status": verification_status,
+                            "table": (
+                                table.model_dump() if table is not None else None
+                            ),
+                            "chart_spec": (
+                                sandbox_output.chart_spec.model_dump()
+                                if sandbox_output.chart_spec is not None
+                                else None
+                            ),
+                            "method_details": method_details.model_dump(),
+                            "verification": (
+                                verification_details.model_dump()
+                                if verification_details is not None
+                                else None
+                            ),
+                            "verification_record": (
+                                {
+                                    "metric_name": verification_result_obj.metric_name,
+                                    "primary_method": verification_result_obj.primary_method,
+                                    "independent_method": verification_result_obj.independent_method,
+                                    "primary_value_json": verification_result_obj.primary_value_json,
+                                    "independent_value_json": verification_result_obj.independent_value_json,
+                                    "comparison_status": verification_result_obj.comparison_status,
+                                    "tolerance_json": verification_result_obj.tolerance_json,
+                                    "explanation": verification_result_obj.explanation,
+                                }
+                                if verification_result_obj is not None
+                                else None
+                            ),
+                            "generated_code": code_response.code,
                         },
                         verification_status=verification_status,
                     )
@@ -670,7 +850,7 @@ class OrchestratorService:
             code_hash=code_hash,
             generated_code=generated_code,
             stdout=stdout,
-            stderr=stderr,
+            stderr=stderr if stderr is not None else error_message,
             exit_code=exit_code,
             execution_status=execution_status,
             duration_ms=duration_ms,

@@ -1,14 +1,13 @@
 /**
  * Analysis API client functions.
  *
- * Provides typed wrappers for the backend analysis endpoints:
+ * Provides typed wrappers for the read-only analysis endpoints:
  * - GET /api/v1/analysis/{run_id}
  * - GET /api/v1/analysis/{run_id}/code
  * - GET /api/v1/analysis/{run_id}/verification
  *
- * Note: There is currently no POST endpoint to trigger a new analysis run
- * from the frontend. The dev fixtures module (analysisFixtures.ts) provides
- * labelled development data while the real analysis trigger is being wired up.
+ * New analyses are triggered through
+ * POST /api/v1/conversations/{conversation_id}/analyze (see conversationsApi).
  */
 
 import { api, extractError } from './client'

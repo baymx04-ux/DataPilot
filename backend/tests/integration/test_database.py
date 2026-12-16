@@ -68,18 +68,19 @@ def test_can_insert_and_query_user(db: Session) -> None:
     """A user can be inserted and queried back (basic ORM round-trip)."""
     from app.database.models.user import User
 
+    email = f"test-{uuid4().hex[:12]}@example.com"
     user = User(
         id=uuid4(),
-        email="test@example.com",
+        email=email,
         password_hash="hashed_password",
         is_active=True,
     )
     db.add(user)
     db.flush()
 
-    queried = db.query(User).filter_by(email="test@example.com").first()
+    queried = db.query(User).filter_by(email=email).first()
     assert queried is not None
-    assert queried.email == "test@example.com"
+    assert queried.email == email
     assert queried.id == user.id
 
 
@@ -88,7 +89,11 @@ def test_cascade_delete_user_removes_datasets(db: Session) -> None:
     from app.database.models.dataset import Dataset
     from app.database.models.user import User
 
-    user = User(id=uuid4(), email="cascade@example.com", password_hash="hash")
+    user = User(
+        id=uuid4(),
+        email=f"cascade-{uuid4().hex[:12]}@example.com",
+        password_hash="hash",
+    )
     db.add(user)
     db.flush()
 

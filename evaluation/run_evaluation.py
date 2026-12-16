@@ -91,7 +91,7 @@ def recompute_and_compare(cases):
             continue
 
         duckdb.register("df", duckdb.read_csv(str(csv_path)))
-        actual = duckdb.sql(sql).fetchone()[0]
+        actual = duckdb.sql(sql).fetchall()[0][0]
 
         case = case_by_id.get(case_id)
         if not case:

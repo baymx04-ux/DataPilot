@@ -17,7 +17,7 @@ daemon is required. They exercise the full orchestration pipeline:
 
 import asyncio
 import uuid
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -220,6 +220,31 @@ class TestOrchestratorSuccessfulFlow:
         assert result.answer is not None
         assert result.attempt_count == 1
         assert "Group revenue by city" in result.answer
+
+        # Successful attempts persist execution evidence for the code API.
+        added_logs = [
+            call.args[0]
+            for call in db.add.call_args_list
+            if call.args and call.args[0].__class__.__name__ == "ExecutionLog"
+        ]
+        assert len(added_logs) == 1
+        assert added_logs[0].execution_status == "success"
+        assert added_logs[0].generated_code == _make_code_response().code
+
+        # Verification evidence is persisted for the verification endpoint.
+        added_rows = [
+            call.args[0]
+            for call in db.add.call_args_list
+            if call.args and call.args[0].__class__.__name__ == "VerificationResult"
+        ]
+        assert len(added_rows) == 1
+        assert str(added_rows[0].analysis_run_id) == result.run_id
+        assert added_rows[0].metric_name == "revenue_by_city"
+        assert added_rows[0].comparison_status == "verified"
+        assert added_rows[0].primary_value_json == {
+            "city": "NYC",
+            "revenue": 400.0,
+        }
 
         # Structured result view is projected from actual sandbox output.
         assert result.table is not None
@@ -872,3 +897,95 @@ class TestOrchestratorOwnershipEnforcement:
         # SandboxManager enforces ownership - should fail
         assert result.status == "failed"
         assert result.attempt_count == 0  # No code generation attempted
+
+
+class TestOrchestratorCacheHit:
+    """A verified cached result returns the full structured response."""
+
+    def test_cache_hit_restores_structured_result(self):
+        user = _make_user()
+        dataset = _make_dataset(user)
+        conversation = _make_conversation(user, dataset)
+
+        cached_payload = {
+            "answer": "The average age is 27.5.",
+            "verification_status": "verified",
+            "table": {
+                "columns": ["Value"],
+                "rows": [["27.5"]],
+                "truncated": False,
+            },
+            "chart_spec": None,
+            "method_details": {
+                "intent": "descriptive_statistics",
+                "understood_question": "Average age",
+                "assumptions": [],
+                "required_columns": ["age"],
+                "steps": ["Mean of age"],
+                "limitations": [],
+            },
+            "verification": {
+                "metric_name": "mean_age",
+                "primary_value": 27.5,
+                "independent_value": 27.5,
+                "comparison_status": "verified",
+                "explanation": "Matched.",
+            },
+            "verification_record": {
+                "metric_name": "mean_age",
+                "primary_method": "sandbox",
+                "independent_method": "duckdb",
+                "primary_value_json": 27.5,
+                "independent_value_json": 27.5,
+                "comparison_status": "verified",
+                "tolerance_json": None,
+                "explanation": "Matched.",
+            },
+            "generated_code": "result = {'Value': 27.5}",
+        }
+
+        db = MagicMock()
+        with patch(
+            "app.services.orchestrator.service.CacheService"
+        ) as cache_cls:
+            cache_cls.return_value.get.return_value = (cached_payload, None)
+            result = _run(
+                OrchestratorService(
+                    planner=AsyncMock(spec=PlannerService),
+                    code_generator=AsyncMock(spec=CodeGenerationService),
+                    sandbox_manager=AsyncMock(spec=SandboxManager),
+                    verification_service=AsyncMock(spec=VerificationService),
+                ).run_analysis(
+                    db=db,
+                    user=user,
+                    dataset=dataset,
+                    conversation=conversation,
+                    question="What is the average age?",
+                )
+            )
+
+        assert result.status == "completed"
+        assert result.answer == "The average age is 27.5."
+        assert result.verification_status == "verified"
+        assert result.table is not None
+        assert result.table.rows == [["27.5"]]
+        assert result.method_details is not None
+        assert result.method_details.intent == "descriptive_statistics"
+        assert result.verification is not None
+        assert result.verification.metric_name == "mean_age"
+
+        added = [
+            call.args[0] for call in db.add.call_args_list if call.args
+        ]
+        verification_rows = [
+            obj
+            for obj in added
+            if obj.__class__.__name__ == "VerificationResult"
+        ]
+        assert len(verification_rows) == 1
+        assert verification_rows[0].comparison_status == "verified"
+        logs = [
+            obj for obj in added if obj.__class__.__name__ == "ExecutionLog"
+        ]
+        assert len(logs) == 1
+        assert logs[0].execution_status == "cached"

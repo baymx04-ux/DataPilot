@@ -2,13 +2,14 @@ import { CloudUpload, CheckCircle2, AlertCircle, FileText } from 'lucide-react'
 import { Button } from '../ui/button'
 import { Card } from '../ui/card'
 import { IconButton } from '../ui/button'
+import type { DatasetUploadResponse } from '../../api/datasets'
 import { FileDropzone } from '../ui/file-dropzone'
 import { useDatasetUpload } from '../../hooks/useDatasetUpload'
 
 export interface UploadCSVProps {
   disabled?: boolean
   maxSizeMB?: number
-  onSuccess?: (result: any) => void
+  onSuccess?: (result: DatasetUploadResponse) => void
   variant?: 'full' | 'compact'
 }
 
@@ -54,6 +55,7 @@ export function UploadCSV({
             </div>
             <IconButton
               onClick={handleRemoveFile}
+              disabled={uploading}
               aria-label="Remove file"
             >
               <span className="w-4 h-4">×</span>
@@ -161,6 +163,7 @@ export function UploadCSV({
               </div>
               <IconButton
                 onClick={handleRemoveFile}
+                disabled={uploading}
                 aria-label="Remove file"
               >
                 <span className="w-4 h-4">×</span>

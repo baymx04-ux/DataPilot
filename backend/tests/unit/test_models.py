@@ -118,6 +118,22 @@ def test_verification_result_model_columns() -> None:
     assert not columns["comparison_status"].nullable
 
 
+def test_verification_json_columns_serialize_roundtrip() -> None:
+    """JSON text columns store JSON strings and return Python values."""
+    for column_name in (
+        "primary_value_json",
+        "independent_value_json",
+        "tolerance_json",
+    ):
+        column_type = VerificationResult.__table__.c[column_name].type
+        payload = {"value": 27.5, "nested": [1, 2]}
+        serialized = column_type.process_bind_param(payload, None)
+        assert isinstance(serialized, str)
+        assert column_type.process_result_value(serialized, None) == payload
+        assert column_type.process_bind_param(None, None) is None
+        assert column_type.process_result_value(None, None) is None
+
+
 def test_all_models_use_uuid_primary_keys() -> None:
     """All MVP models use UUID primary keys."""
     models = [

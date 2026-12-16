@@ -8,7 +8,6 @@ independent: the sandbox uses Pandas, while verification uses DuckDB SQL.
 
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
@@ -22,6 +21,17 @@ from app.core.config import settings
 from app.services.verification.exceptions import VerificationError
 
 logger = logging.getLogger(__name__)
+
+
+def _duckdb_scalar(sql: str) -> Any:
+    """Return the first column of the first row from a DuckDB query.
+
+    DuckDB 2.x removed ``Relation.fetchone()``; ``fetchall()`` remains.
+    """
+    rows = duckdb.sql(sql).fetchall()
+    if not rows or not rows[0]:
+        return None
+    return rows[0][0]
 
 # Default tolerance for floating-point comparisons
 DEFAULT_RELATIVE_TOLERANCE = 1e-9
@@ -114,7 +124,7 @@ class VerificationService:
 
         # Determine tolerance
         tolerance_values = tolerance or {}
-        tolerance_json = json.dumps(tolerance) if tolerance else None
+        tolerance_json = tolerance if tolerance else None
         relative_tol = tolerance_values.get("relative", DEFAULT_RELATIVE_TOLERANCE)
         absolute_tol = tolerance_values.get("absolute", DEFAULT_ABSOLUTE_TOLERANCE)
 
@@ -235,9 +245,9 @@ class VerificationService:
                 metric_candidate = f"{agg_func}_{col}".lower()
                 if metric_name == metric_candidate:
                     try:
-                        result = duckdb.sql(
+                        result = _duckdb_scalar(
                             f"SELECT {agg_func}({col}) FROM df"
-                        ).fetchone()[0]
+                        )
                         if self._values_match(
                             primary_value, result, rel_tol, abs_tol
                         ):
@@ -289,7 +299,7 @@ class VerificationService:
         # Try count (row count)
         if metric_name == "count":
             try:
-                result = duckdb.sql("SELECT COUNT(*) FROM df").fetchone()[0]
+                result = _duckdb_scalar("SELECT COUNT(*) FROM df")
                 if self._values_match(
                     primary_value, result, rel_tol, abs_tol
                 ):
@@ -341,9 +351,9 @@ class VerificationService:
             metric_candidate = f"null_count_{col}".lower()
             if metric_name == metric_candidate:
                 try:
-                    result = duckdb.sql(
+                    result = _duckdb_scalar(
                         f"SELECT COUNT(*) FROM df WHERE {col} IS NULL"
-                    ).fetchone()[0]
+                    )
                     if self._values_match(
                         primary_value, result, rel_tol, abs_tol
                     ):
@@ -395,10 +405,10 @@ class VerificationService:
         # Try duplicate row count
         if metric_name == "duplicate_rows":
             try:
-                total = duckdb.sql("SELECT COUNT(*) FROM df").fetchone()[0]
-                distinct = duckdb.sql(
+                total = _duckdb_scalar("SELECT COUNT(*) FROM df")
+                distinct = _duckdb_scalar(
                     "SELECT COUNT(*) FROM (SELECT DISTINCT * FROM df)"
-                ).fetchone()[0]
+                )
                 result = total - distinct
                 if self._values_match(
                     primary_value, result, rel_tol, abs_tol

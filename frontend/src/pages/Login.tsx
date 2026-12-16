@@ -73,6 +73,7 @@ export default function LoginPage() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required
+            minLength={8}
             icon={<Lock className="w-4 h-4" />}
           />
           <Button

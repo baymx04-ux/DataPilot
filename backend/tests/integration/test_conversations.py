@@ -1,5 +1,7 @@
 """Integration tests for conversation endpoints."""
 
+import uuid
+
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_db
@@ -25,20 +27,30 @@ def _override_get_db():
 app.dependency_overrides[get_db] = _override_get_db
 
 
+def _unique_email(email: str) -> str:
+    """Append a unique suffix so tests can rerun against a live database."""
+    local, _, domain = email.partition("@")
+    return f"{local}-{uuid.uuid4().hex[:8]}@{domain or 'example.com'}"
+
+
 def _register_and_login(email: str = "conv@example.com") -> TestClient:
-    """Register a user and return an authenticated test client."""
-    client.cookies.clear()
+    """Register a user and return an isolated authenticated test client."""
+    c = TestClient(app)
     auth_rate_limiter.reset()
-    client.post(
+    unique_email = _unique_email(email)
+    c.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
-    resp = client.post(
+    resp = c.post(
         "/api/v1/auth/login",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
     assert resp.status_code == 200, resp.text
-    return client
+    csrf_token = c.cookies.get("csrf_token")
+    if csrf_token:
+        c.headers["X-CSRF-Token"] = csrf_token
+    return c
 
 
 def _upload_csv(c: TestClient, name: str = "data.csv") -> str:
@@ -222,3 +234,114 @@ def test_conversation_requires_auth():
         "/api/v1/conversations/00000000-0000-0000-0000-000000000000/messages"
     )
     assert response.status_code == 401, response.text
+
+
+def test_add_message_bumps_updated_at_and_reorders_conversations():
+    """Recent activity bubbles a conversation to the top of the list."""
+    c = _register_and_login("order_conv@example.com")
+    dataset_id = _upload_csv(c)
+
+    first = c.post(
+        "/api/v1/conversations",
+        json={"dataset_id": dataset_id, "title": "First"},
+    )
+    second = c.post(
+        "/api/v1/conversations",
+        json={"dataset_id": dataset_id, "title": "Second"},
+    )
+    first_id = first.json()["id"]
+    second_id = second.json()["id"]
+    first_updated = first.json()["updated_at"]
+    assert first_updated is not None
+
+    msg_resp = c.post(
+        f"/api/v1/conversations/{first_id}/messages",
+        json={"role": "user", "content": "New question"},
+    )
+    assert msg_resp.status_code == 201, msg_resp.text
+
+    listing = c.get("/api/v1/conversations")
+    assert listing.status_code == 200, listing.text
+    items = listing.json()
+    assert [item["id"] for item in items] == [first_id, second_id]
+    assert items[0]["updated_at"] != first_updated
+
+
+def test_conversation_history_returns_latest_message_preview():
+    """History joins dataset/message data with one row per conversation."""
+    c = _register_and_login("history_conv@example.com")
+    dataset_id = _upload_csv(c, "sales.csv")
+    conv = c.post(
+        "/api/v1/conversations",
+        json={"dataset_id": dataset_id, "title": "Sales analysis"},
+    )
+    conv_id = conv.json()["id"]
+
+    # Two messages added within the same transaction/time window must still
+    # yield a single history row with the newest message as preview.
+    for role, content in (
+        ("user", "What is total revenue?"),
+        ("assistant", "Total revenue is 100."),
+    ):
+        resp = c.post(
+            f"/api/v1/conversations/{conv_id}/messages",
+            json={"role": role, "content": content},
+        )
+        assert resp.status_code == 201, resp.text
+
+    response = c.get("/api/v1/conversations/history")
+    assert response.status_code == 200, response.text
+    items = response.json()
+    matching = [item for item in items if item["id"] == conv_id]
+    assert len(matching) == 1
+    item = matching[0]
+    assert item["dataset_name"] == "sales.csv"
+    assert item["title"] == "Sales analysis"
+    assert item["latest_message_preview"] == "Total revenue is 100."
+    assert item["latest_message_at"] is not None
+
+
+def test_message_validation_rejects_invalid_payloads():
+    """Invalid role/content payloads are rejected with 422."""
+    c = _register_and_login("msg_validate@example.com")
+    dataset_id = _upload_csv(c)
+    conv = c.post(
+        "/api/v1/conversations",
+        json={"dataset_id": dataset_id, "title": "Validation"},
+    )
+    conv_id = conv.json()["id"]
+
+    bad_role = c.post(
+        f"/api/v1/conversations/{conv_id}/messages",
+        json={"role": "system", "content": "hello"},
+    )
+    assert bad_role.status_code == 422, bad_role.text
+
+    blank = c.post(
+        f"/api/v1/conversations/{conv_id}/messages",
+        json={"role": "user", "content": "   "},
+    )
+    assert blank.status_code == 422, blank.text
+
+
+def test_messages_ordered_user_before_assistant_on_tie():
+    """Messages sharing a timestamp keep the user turn before assistant."""
+    c = _register_and_login("msg_tie@example.com")
+    dataset_id = _upload_csv(c)
+    conv_id = c.post(
+        "/api/v1/conversations",
+        json={"dataset_id": dataset_id, "title": "Tie"},
+    ).json()["id"]
+
+    c.post(
+        f"/api/v1/conversations/{conv_id}/messages",
+        json={"role": "user", "content": "Q"},
+    )
+    c.post(
+        f"/api/v1/conversations/{conv_id}/messages",
+        json={"role": "assistant", "content": "A"},
+    )
+    response = c.get(f"/api/v1/conversations/{conv_id}/messages")
+    assert response.status_code == 200, response.text
+    messages = response.json()
+    assert [m["role"] for m in messages] == ["user", "assistant"]

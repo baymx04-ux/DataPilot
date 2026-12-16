@@ -30,18 +30,26 @@ export interface IconButtonProps
 }
 
 const IconButton = React.forwardRef<HTMLButtonElement, IconButtonProps>(
-  ({ className, variant = 'ghost', size = 'default', children, ...props }, ref) => {
+  (
+    {
+      className,
+      variant = 'ghost',
+      size = 'default',
+      children,
+      type = 'button',
+      ...props
+    },
+    ref
+  ) => {
     return (
-      <Button
-        asChild
-        className={className}
-        variant={variant}
-        size={size}
-        {...props}
+      <button
         ref={ref}
+        type={type}
+        className={buttonVariants({ variant, size, className })}
+        {...props}
       >
         {children}
-      </Button>
+      </button>
     )
   }
 )

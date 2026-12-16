@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import {
   datasetsApi,
   handleDatasetError,
@@ -21,6 +21,21 @@ export interface UseDatasetUploadReturn {
   reset: () => void
 }
 
+function isCancelError(err: unknown): boolean {
+  if (!(err instanceof Error)) {
+    return (
+      typeof err === 'object' &&
+      err !== null &&
+      (err as { code?: string }).code === 'ERR_CANCELED'
+    )
+  }
+  return (
+    err.name === 'AbortError' ||
+    err.name === 'CanceledError' ||
+    (err as { code?: string }).code === 'ERR_CANCELED'
+  )
+}
+
 /**
  * Shared hook for CSV upload. Provides validation, progress tracking,
  * retry, cancel, and upload state management.
@@ -32,7 +47,7 @@ export function useDatasetUpload({
   maxSizeMB?: number
   onSuccess?: (result: DatasetUploadResponse) => void
 } = {}): UseDatasetUploadReturn {
-  const abortControllerRef = useState<AbortController | null>(null)
+  const abortControllerRef = useRef<AbortController | null>(null)
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [uploading, setUploading] = useState(false)
@@ -49,11 +64,12 @@ export function useDatasetUpload({
   }, [])
 
   const handleRemoveFile = useCallback(() => {
+    if (uploading) return
     setSelectedFile(null)
     setError(null)
     setUploadResult(null)
     setProgress(null)
-  }, [])
+  }, [uploading])
 
   const handleUpload = useCallback(async () => {
     if (!selectedFile) return
@@ -74,16 +90,20 @@ export function useDatasetUpload({
     }
 
     const controller = new AbortController()
-    abortControllerRef[0] = controller
+    abortControllerRef.current = controller
 
     setUploading(true)
     setProgress(null)
     setError(null)
 
     try {
-      const result = await datasetsApi.upload(selectedFile, (progressUpdate) => {
-        setProgress(progressUpdate)
-      })
+      const result = await datasetsApi.upload(
+        selectedFile,
+        (progressUpdate) => {
+          setProgress(progressUpdate)
+        },
+        controller.signal
+      )
 
       if (controller.signal.aborted) return
 
@@ -92,7 +112,7 @@ export function useDatasetUpload({
       setProgress(null)
       onSuccess?.(result)
     } catch (err) {
-      if (err instanceof Error && err.name === 'AbortError') {
+      if (controller.signal.aborted || isCancelError(err)) {
         setUploading(false)
         setProgress(null)
         return
@@ -100,6 +120,10 @@ export function useDatasetUpload({
       setUploading(false)
       setProgress(null)
       setError(handleDatasetError(err).message)
+    } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null
+      }
     }
   }, [selectedFile, uploading, maxSizeMB, maxBytes, onSuccess])
 
@@ -111,13 +135,16 @@ export function useDatasetUpload({
   }, [selectedFile, handleUpload])
 
   const handleCancel = useCallback(() => {
-    abortControllerRef[0]?.abort()
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
     setUploading(false)
     setProgress(null)
     setError(null)
   }, [])
 
   const reset = useCallback(() => {
+    abortControllerRef.current?.abort()
+    abortControllerRef.current = null
     setSelectedFile(null)
     setUploading(false)
     setProgress(null)

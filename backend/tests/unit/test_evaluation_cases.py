@@ -145,7 +145,7 @@ class TestEvaluationAnswersIndependent:
         assert csv_path.exists(), f"Dataset not found: {csv_path}"
 
         duckdb.register("df", duckdb.read_csv(str(csv_path)))
-        actual = duckdb.sql(sql).fetchone()[0]
+        actual = duckdb.sql(sql).fetchall()[0][0]
 
         assert _approx(expected_idx, actual), (
             f"{case_id}: expected {expected_idx}, got {actual}"

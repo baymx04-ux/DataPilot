@@ -51,6 +51,19 @@ def _map_error(exc: APIError) -> GeminiProviderError:
     return GeminiProviderFailureError("Gemini provider error", status_code=status)
 
 
+def _sanitize_response_schema(schema: Any) -> Any:
+    """Strip JSON Schema keywords rejected by the Gemini API (e.g. additionalProperties)."""
+    if isinstance(schema, dict):
+        return {
+            k: _sanitize_response_schema(v)
+            for k, v in schema.items()
+            if k != "additionalProperties"
+        }
+    if isinstance(schema, list):
+        return [_sanitize_response_schema(item) for item in schema]
+    return schema
+
+
 class GoogleGenaiProvider(GeminiProvider):
     """Gemini provider implemented with the official google-genai SDK.
 
@@ -69,10 +82,10 @@ class GoogleGenaiProvider(GeminiProvider):
             self._client = genai.Client(
                 api_key=settings.GEMINI_API_KEY,
                 http_options=genai.types.HttpOptions(
-                    timeout=settings.GEMINI_TIMEOUT_SECONDS
+                    timeout=settings.GEMINI_TIMEOUT_SECONDS * 1000
                 ),
             )
-        self._model = settings.GEMINI_MODEL or "gemini-2.5-flash"
+        self._model = settings.GEMINI_MODEL or "gemini-3.5-flash-lite"
 
     async def generate_content(
         self,
@@ -89,7 +102,7 @@ class GoogleGenaiProvider(GeminiProvider):
         if response_mime_type is not None:
             config["response_mime_type"] = response_mime_type
         if response_schema is not None:
-            config["response_schema"] = response_schema
+            config["response_schema"] = _sanitize_response_schema(response_schema)
 
         return await self._generate_with_retry(
             prompt, config if config else None
@@ -116,7 +129,8 @@ class GoogleGenaiProvider(GeminiProvider):
             raise _map_error(exc) from exc
         except Exception as exc:  # network, DNS, etc.
             logger.exception("Gemini provider request failed")
-            raise GeminiProviderFailureError(str(exc)) from exc
+            detail = str(exc).strip() or type(exc).__name__
+            raise GeminiProviderFailureError(detail) from exc
 
         text = response.text or ""
         if not text.strip():

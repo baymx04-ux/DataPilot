@@ -1,11 +1,16 @@
 """Integration tests for CSV dataset upload."""
 
+import json
+import uuid
+
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_db
 from app.core.rate_limit import auth_rate_limiter
+from app.database.models.dataset import Dataset
 from app.database.session import SessionLocal, engine
 from app.main import app
+from app.services.datasets import service as dataset_service
 
 client = TestClient(app)
 
@@ -25,20 +30,30 @@ def _override_get_db():
 app.dependency_overrides[get_db] = _override_get_db
 
 
+def _unique_email(email: str) -> str:
+    """Append a unique suffix so tests can rerun against a live database."""
+    local, _, domain = email.partition("@")
+    return f"{local}-{uuid.uuid4().hex[:8]}@{domain or 'example.com'}"
+
+
 def _register_and_login(email: str = "uploader@example.com") -> TestClient:
-    """Register a user and return an authenticated test client."""
-    client.cookies.clear()
+    """Register a user and return an isolated authenticated test client."""
+    c = TestClient(app)
     auth_rate_limiter.reset()
-    client.post(
+    unique_email = _unique_email(email)
+    c.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
-    resp = client.post(
+    resp = c.post(
         "/api/v1/auth/login",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
     assert resp.status_code == 200, resp.text
-    return client
+    csrf_token = c.cookies.get("csrf_token")
+    if csrf_token:
+        c.headers["X-CSRF-Token"] = csrf_token
+    return c
 
 
 def test_upload_valid_csv():
@@ -408,9 +423,6 @@ def test_delete_dataset_ownership():
     response = c2.delete(f"/api/v1/datasets/{dataset_id}")
     assert response.status_code == 404, response.text
 
-    # Re-authenticate as owner; the shared test client holds c2's cookie
-    _register_and_login("delete_owner@example.com")
-
     # Owner's dataset should still exist
     get_resp = c1.get(f"/api/v1/datasets/{dataset_id}")
     assert get_resp.status_code == 200, get_resp.text
@@ -423,3 +435,121 @@ def test_delete_dataset_requires_auth():
         "/api/v1/datasets/00000000-0000-0000-0000-000000000000"
     )
     assert response.status_code == 401, response.text
+
+
+def test_upload_accepts_csv_content_type_parameters_and_variants():
+    """Content-Type parameters and common CSV media types are accepted."""
+    c = _register_and_login("ctype@example.com")
+    for media_type in (
+        "text/csv; charset=utf-8",
+        "application/vnd.ms-excel",
+        "application/octet-stream",
+    ):
+        response = c.post(
+            "/api/v1/datasets",
+            files={"file": ("data.csv", b"name,age\nAlice,30\n", media_type)},
+        )
+        assert response.status_code == 201, (media_type, response.text)
+        assert response.json()["content_type"] in {
+            "text/csv",
+            "application/vnd.ms-excel",
+            "application/octet-stream",
+        }
+
+
+def test_upload_rejects_non_csv_content_type():
+    """Explicit non-CSV media types are rejected before parsing."""
+    c = _register_and_login("badctype@example.com")
+    response = c.post(
+        "/api/v1/datasets",
+        files={"file": ("data.csv", b"name,age\nAlice,30\n", "application/pdf")},
+    )
+    assert response.status_code == 400, response.text
+    assert "CSV" in response.json()["detail"]
+
+
+def test_dataset_profile_returns_enriched_statistics():
+    """GET /profile returns enriched column statistics."""
+    c = _register_and_login("profile_stats@example.com")
+    upload_resp = c.post(
+        "/api/v1/datasets",
+        files={
+            "file": (
+                "data.csv",
+                b"name,age,city\nAlice,30,NYC\nBob,,LA\nCarol,40,NYC\n",
+                "text/csv",
+            )
+        },
+    )
+    assert upload_resp.status_code == 201, upload_resp.text
+    dataset_id = upload_resp.json()["id"]
+
+    response = c.get(f"/api/v1/datasets/{dataset_id}/profile")
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["schema"] == {"name": "text", "age": "integer", "city": "text"}
+    profile = data["profile"]
+    assert profile["row_count"] == 3
+    assert profile["duplicate_row_count"] == 0
+    assert profile["columns"]["age"]["missing_count"] == 1
+    assert profile["columns"]["age"]["missing_percentage"] == 33.33
+    assert profile["columns"]["age"]["numeric_summary"]["mean"] == 35.0
+    assert profile["columns"]["city"]["categorical_summary"]["top_values"][0] == {
+        "value": "NYC",
+        "count": 2,
+    }
+
+
+def test_dataset_profile_refreshes_legacy_profile():
+    """GET /profile recomputes enriched stats for legacy profile JSON."""
+    c = _register_and_login("profile_legacy@example.com")
+    upload_resp = c.post(
+        "/api/v1/datasets",
+        files={
+            "file": (
+                "legacy.csv",
+                b"name,age\nAlice,30\nBob,25\n",
+                "text/csv",
+            )
+        },
+    )
+    assert upload_resp.status_code == 201, upload_resp.text
+    dataset_id = upload_resp.json()["id"]
+
+    connection = engine.connect()
+    session = SessionLocal(bind=connection)
+    try:
+        dataset = (
+            session.query(Dataset).filter(Dataset.id == uuid.UUID(dataset_id)).first()
+        )
+        assert dataset is not None
+        dataset.profile_json = json.dumps({"name": ["Alice"], "age": ["30"]})
+        session.commit()
+    finally:
+        session.close()
+        connection.close()
+
+    response = c.get(f"/api/v1/datasets/{dataset_id}/profile")
+    assert response.status_code == 200, response.text
+    profile = response.json()["profile"]
+    assert profile["row_count"] == 2
+    assert profile["columns"]["age"]["inferred_type"] == "integer"
+    assert profile["columns"]["age"]["numeric_summary"]["mean"] == 27.5
+
+
+def test_delete_dataset_removes_physical_file():
+    """DELETE /datasets/{id} removes the stored CSV file after commit."""
+    c = _register_and_login("delete_file@example.com")
+    upload_resp = c.post(
+        "/api/v1/datasets",
+        files={"file": ("data.csv", b"name,age\nAlice,30\n", "text/csv")},
+    )
+    assert upload_resp.status_code == 201, upload_resp.text
+    dataset_id = upload_resp.json()["id"]
+    storage_key = upload_resp.json()["storage_key"]
+    path = dataset_service.resolve_storage_path(storage_key)
+    assert path.exists()
+
+    response = c.delete(f"/api/v1/datasets/{dataset_id}")
+    assert response.status_code == 204, response.text
+    assert not path.exists()

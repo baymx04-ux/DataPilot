@@ -12,6 +12,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from google.genai.errors import APIError
 
+from app.core.config import settings
 from app.services.ai.exceptions import (
     GeminiMalformedResponseError,
     GeminiProviderError,
@@ -99,8 +100,9 @@ def test_provider_failure_raises_gemini_provider_failure_error():
         _run(provider.generate_content("x"))
 
 
-def test_no_api_key_raises_without_client():
+def test_no_api_key_raises_without_client(monkeypatch):
     """Constructing without an API key or injected client raises."""
+    monkeypatch.setattr(settings, "GEMINI_API_KEY", "")
     with pytest.raises(GeminiProviderError):
         GoogleGenaiProvider()
 

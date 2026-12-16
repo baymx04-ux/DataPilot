@@ -75,7 +75,8 @@ export class DatasetError extends Error {
 export const datasetsApi = {
   upload: async (
     file: File,
-    onProgress?: (progress: UploadProgress) => void
+    onProgress?: (progress: UploadProgress) => void,
+    signal?: AbortSignal
   ): Promise<DatasetUploadResponse> => {
     const formData = new FormData()
     formData.append('file', file)
@@ -87,6 +88,7 @@ export const datasetsApi = {
         headers: {
           'Content-Type': 'multipart/form-data',
         },
+        signal,
         onUploadProgress: (progressEvent) => {
           if (!onProgress || !progressEvent.total) return
           onProgress({

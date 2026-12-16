@@ -36,6 +36,12 @@ export {
   handleConversationError,
 } from './conversations'
 export {
+  configApi,
+  type PublicConfig,
+  ConfigError,
+  handleConfigError,
+} from './config'
+export {
   analysisApi,
   type AnalysisRun,
   type AnalysisRunCode,
@@ -45,8 +51,3 @@ export {
   AnalysisError,
   handleAnalysisError,
 } from './analysis'
-export {
-  devAnalysisResult,
-  type DevAnalysisResult,
-  DEV_FIXTURE_BANNER,
-} from './analysisFixtures'

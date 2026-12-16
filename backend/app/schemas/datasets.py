@@ -2,9 +2,30 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+
+def _parse_json_dict(value: Any) -> dict[str, Any] | None:
+    """Deserialize JSON text stored in PostgreSQL Text columns."""
+    if value is None or isinstance(value, dict):
+        return value
+    if isinstance(value, str):
+        stripped = value.strip()
+        if not stripped:
+            return None
+        try:
+            parsed = json.loads(stripped)
+        except json.JSONDecodeError as exc:
+            raise ValueError("Value must be valid JSON") from exc
+        if parsed is None:
+            return None
+        if not isinstance(parsed, dict):
+            raise ValueError("Value must decode to a JSON object")
+        return parsed
+    raise ValueError("Value must be a dict, JSON string, or None")
 
 
 class DatasetUploadResponse(BaseModel):
@@ -58,6 +79,11 @@ class DatasetDetail(BaseModel):
 
     model_config = {"from_attributes": True}
 
+    @field_validator("schema_json", "profile_json", mode="before")
+    @classmethod
+    def _validate_json_dicts(cls, value: Any) -> dict[str, Any] | None:
+        return _parse_json_dict(value)
+
 
 class DatasetPreviewResponse(BaseModel):
     columns: list[str]
@@ -70,6 +96,11 @@ class DatasetPreviewResponse(BaseModel):
 class DatasetProfileResponse(BaseModel):
     schema: dict[str, Any] | None
     profile: dict[str, Any] | None
+
+    @field_validator("schema", "profile", mode="before")
+    @classmethod
+    def _validate_json_dicts(cls, value: Any) -> dict[str, Any] | None:
+        return _parse_json_dict(value)
 
 
 class ErrorResponse(BaseModel):

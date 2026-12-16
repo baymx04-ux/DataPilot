@@ -2,14 +2,15 @@
 
 from __future__ import annotations
 
-from typing import Any
+import json
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ConversationCreate(BaseModel):
     dataset_id: str
-    title: str | None = None
+    title: str | None = Field(default=None, max_length=255)
 
 
 class ConversationRead(BaseModel):
@@ -23,8 +24,15 @@ class ConversationRead(BaseModel):
 
 
 class MessageCreate(BaseModel):
-    role: str = Field(min_length=1, max_length=50)
+    role: Literal["user", "assistant"]
     content: str = Field(min_length=1, max_length=50000)
+
+    @field_validator("content")
+    @classmethod
+    def _validate_content_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Message content must not be blank")
+        return value
 
 
 class MessageRead(BaseModel):
@@ -36,6 +44,27 @@ class MessageRead(BaseModel):
     created_at: str
 
     model_config = {"from_attributes": True}
+
+    @field_validator("metadata_json", mode="before")
+    @classmethod
+    def _parse_metadata_json(cls, value: Any) -> dict[str, Any] | None:
+        """Deserialize JSON text stored in the Message.metadata_json column."""
+        if value is None or isinstance(value, dict):
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if not stripped:
+                return None
+            try:
+                parsed = json.loads(stripped)
+            except json.JSONDecodeError as exc:
+                raise ValueError("metadata_json must be valid JSON") from exc
+            if parsed is None:
+                return None
+            if not isinstance(parsed, dict):
+                raise ValueError("metadata_json must decode to a JSON object")
+            return parsed
+        raise ValueError("metadata_json must be a dict, JSON string, or None")
 
 
 class ConversationHistoryItem(BaseModel):

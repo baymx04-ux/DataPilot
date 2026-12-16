@@ -11,7 +11,7 @@ cryptography==50.0.2
 dnspython==2.9.2
 distro==1.9.0
 docker==7.2.0
-duckdb==1.4.5
+duckdb==2.0.1
 email-validator==2.4.0
 fastapi==0.165.0
 google-auth==2.63.1
@@ -44,7 +44,7 @@ pydantic_core==2.50.5
 python-multipart==0.0.34
 Pygments==2.21.0
 pytest==9.2.0
-pytest-asyncio>=0.23,<0.25
+pytest-asyncio>=1.0,<2.0
 python-dateutil==4.0.0
 python-dotenv==1.2.4
 PyYAML==6.0.4

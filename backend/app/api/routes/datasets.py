@@ -9,6 +9,7 @@ from fastapi import UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
+from app.core.config import settings
 from app.core.csrf import require_csrf
 from app.services.cache.service import CacheService
 from app.database.models.dataset import Dataset
@@ -26,6 +27,37 @@ logger = logging.getLogger(__name__)
 from app.services.datasets import service
 
 router = APIRouter(prefix="/datasets", tags=["datasets"])
+
+# Media types browsers and clients use for CSV uploads. Content-Type is only
+# an initial sanity check; the file extension, encoding and CSV structure are
+# validated by the dataset service.
+ALLOWED_CSV_MEDIA_TYPES = frozenset(
+    {
+        "text/csv",
+        "application/csv",
+        "text/plain",
+        "application/vnd.ms-excel",
+        "application/octet-stream",
+    }
+)
+
+
+def _normalize_csv_media_type(content_type: str | None) -> str | None:
+    """Validate and normalize a CSV upload Content-Type header.
+
+    Returns the normalized media type (parameters stripped) or ``None`` when
+    no Content-Type was provided. Raises UploadError for unsupported types.
+    """
+    if content_type is None:
+        return None
+    media_type = content_type.split(";", 1)[0].strip().lower()
+    if not media_type:
+        return None
+    if media_type not in ALLOWED_CSV_MEDIA_TYPES:
+        raise service.UploadError(
+            "Invalid file type. Only CSV files are accepted."
+        )
+    return media_type
 
 
 def _dataset_list_item(dataset: Dataset) -> DatasetListItem:
@@ -74,31 +106,52 @@ def upload_dataset(
     and malformed rows. Stores the file privately under a generated UUID
     key and persists metadata to PostgreSQL.
     """
-    # Validate Content-Type header when provided
-    content_type = file.content_type
-    if content_type is not None and content_type.lower() != "text/csv":
+    # Validate and normalize Content-Type header when provided
+    try:
+        content_type = _normalize_csv_media_type(file.content_type)
+    except service.UploadError as exc:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid file type. Only CSV files are accepted.",
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         )
 
-    contents = file.file.read()
+    # Bound the upload read to one byte over the configured limit so a
+    # malicious client cannot force unbounded memory usage.
+    max_bytes = settings.MAX_UPLOAD_SIZE_MB * 1024 * 1024
+    contents = file.file.read(max_bytes + 1)
+    if len(contents) > max_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=(
+                "File exceeds maximum size of "
+                f"{settings.MAX_UPLOAD_SIZE_MB} MB"
+            ),
+        )
+
     try:
         dataset = service.process_upload(
             db,
             current_user.id,
             filename=file.filename,
             contents=contents,
-            content_type=file.content_type,
+            content_type=content_type,
         )
         db.commit()
     except service.UploadError as exc:
+        db.rollback()
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
         )
     except HTTPException:
+        db.rollback()
         raise
     except Exception as exc:  # pragma: no cover - defensive
+        # If persistence/commit failed, avoid leaving an orphaned file behind.
+        db.rollback()
+        try:
+            if "dataset" in locals():
+                service.remove_file(dataset.storage_key)
+        except Exception:
+            logger.warning("Failed to clean up orphaned upload file")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to process upload",
@@ -153,6 +206,9 @@ def get_dataset(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
+    if service.profile_needs_refresh(dataset):
+        service.ensure_dataset_profile(db, dataset)
+        db.commit()
     return _dataset_detail(dataset)
 
 
@@ -211,6 +267,9 @@ def get_profile(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
+    if service.profile_needs_refresh(dataset):
+        service.ensure_dataset_profile(db, dataset)
+        db.commit()
     return DatasetProfileResponse(
         schema=dataset.schema_json,
         profile=dataset.profile_json,
@@ -235,7 +294,12 @@ def delete_dataset(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Dataset not found",
         )
+    storage_key = deleted.storage_key
     db.commit()
+
+    # Only remove the physical file after the database delete commits so a
+    # failed commit cannot lose the file.
+    service.remove_file(storage_key)
 
     # Invalidate cached analysis results for this dataset so stale results
     # are not served after deletion.

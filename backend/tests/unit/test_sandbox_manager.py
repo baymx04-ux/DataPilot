@@ -341,6 +341,35 @@ class TestSandboxManagerExecution:
 class TestSandboxManagerDockerRestrictions:
     """Tests that Docker restrictions are correctly applied."""
 
+    def test_container_command_matches_image_entrypoint(self):
+        """Command contains only runner args; image supplies entrypoint."""
+        container = _make_mock_container()
+        client = _make_mock_client(container=container)
+        manager = SandboxManager(client=client)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            input_dir = Path(tmp) / "input"
+            output_dir = Path(tmp) / "output"
+            input_dir.mkdir()
+            output_dir.mkdir()
+            manager._run_container(
+                code="result = 1",
+                input_dir=str(input_dir),
+                output_dir=str(output_dir),
+            )
+
+        call_kwargs = client.containers.run.call_args.kwargs
+        command = call_kwargs["command"]
+        assert command[0] == "--code"
+        assert "runner.py" not in command
+        assert "python" not in command
+        assert command[command.index("--code") + 1] == "result = 1"
+        assert call_kwargs["network_mode"] == "none"
+        assert call_kwargs["read_only"] is True
+        assert "no-new-privileges" in call_kwargs["security_opt"]
+        assert call_kwargs["cap_drop"] == ["ALL"]
+        assert call_kwargs["user"] == "datapilot"
+
     def test_container_restrictions_applied(self):
         """Container is created with all Section 10 restrictions."""
         user = _make_user()

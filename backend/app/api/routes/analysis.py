@@ -13,7 +13,7 @@ from app.database.models.analysis_run import AnalysisRun
 from app.database.models.conversation import Conversation
 from app.database.models.execution_log import ExecutionLog
 from app.database.models.user import User
-from app.services.verification.service import VerificationResult
+from app.database.models.verification_result import VerificationResult
 
 router = APIRouter(prefix="/analysis", tags=["analysis"])
 

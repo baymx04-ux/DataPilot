@@ -244,10 +244,14 @@ async def analyze(
             detail="Conversation not found",
         )
 
-    # Load the dataset for this conversation
+    # Load the dataset for this conversation, enforcing ownership and deletion state
     dataset = (
         db.query(Dataset)
-        .filter(Dataset.id == conversation.dataset_id)
+        .filter(
+            Dataset.id == conversation.dataset_id,
+            Dataset.user_id == current_user.id,
+            Dataset.deleted_at.is_(None),
+        )
         .first()
     )
     if dataset is None:
@@ -256,11 +260,11 @@ async def analyze(
             detail="Dataset not found",
         )
 
-    # Store the user message
+    # Store the user message; analysis requests are always a user turn
     user_message = service.add_message(
         db,
         conversation,
-        role=message_in.role,
+        role="user",
         content=message_in.content,
     )
 
@@ -284,7 +288,9 @@ async def analyze(
         db.add(run_record)
 
     # Store the assistant response message
-    assistant_content = run_response.answer or ""
+    assistant_content = (
+        run_response.answer or run_response.error_message or ""
+    )
     assistant_message = service.add_message(
         db,
         conversation,

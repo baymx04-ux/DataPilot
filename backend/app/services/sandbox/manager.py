@@ -58,25 +58,9 @@ from app.services.sandbox.output import validate_sandbox_output
 
 logger = logging.getLogger(__name__)
 
-# Path to the seccomp profile bundled with the sandbox image.
-_SECCOMP_PROFILE_NAME = "seccomp-profile.json"
+# Backward-compatible alias for SandboxError
+SandboxManagerError = SandboxError
 _APPARMOR_PROFILE = "docker-default"
-
-
-class SandboxManagerError(Exception):
-    """Base exception for sandbox manager errors."""
-
-
-class SandboxTimeoutError(SandboxManagerError):
-    """Raised when a sandbox job exceeds its wall-clock timeout."""
-
-
-class SandboxExecutionError(SandboxManagerError):
-    """Raised when a sandbox job returns a non-zero exit code."""
-
-
-class SandboxConfigurationError(SandboxManagerError):
-    """Raised when the sandbox is misconfigured (e.g. missing image)."""
 
 
 class SandboxManager:
@@ -249,11 +233,19 @@ class SandboxManager:
         # CPU quota in microseconds per 100ms period
         cpu_quota = int(float(self._cpu_limit) * 100000)
 
+        security_opt = ["no-new-privileges"]
+        try:
+            daemon_sec_opts = self._client.info().get("SecurityOptions", [])
+            if any("apparmor" in str(opt).lower() for opt in daemon_sec_opts):
+                security_opt.append(f"apparmor={_APPARMOR_PROFILE}")
+        except Exception:
+            pass
+
         return self._client.containers.run(
             image=self._image,
+            # The image ENTRYPOINT is ["python", "/home/datapilot/runner.py"],
+            # so the command must contain only the runner arguments.
             command=[
-                "python",
-                "/home/datapilot/runner.py",
                 "--code",
                 code,
                 "--input",
@@ -277,12 +269,9 @@ class SandboxManager:
             cpu_quota=cpu_quota,
             cpu_period=100000,
             pids_limit=self._pids_limit,
-            # Security restrictions
-            security_opt=[
-                "no-new-privileges",
-                f"seccomp={_SECCOMP_PROFILE_NAME}",
-                f"apparmor={_APPARMOR_PROFILE}",
-            ],
+            # Security restrictions (Docker applies its built-in restrictive
+            # seccomp allowlist profile by default across x86_64 and aarch64)
+            security_opt=security_opt,
             cap_drop=["ALL"],
             read_only=True,
             # Detached so we can enforce our own timeout

@@ -18,6 +18,8 @@ export function FileDropzone({
 }: FileDropzoneProps) {
   const [isDragActive, setIsDragActive] = React.useState(false)
   const [validationError, setValidationError] = React.useState<string | null>(null)
+  const inputRef = React.useRef<HTMLInputElement>(null)
+  const inputId = React.useId()
 
   const validateFile = React.useCallback(
     (file: File): string | null => {
@@ -34,13 +36,13 @@ export function FileDropzone({
   )
 
   const handleFileInputClick = React.useCallback(() => {
-    const input = document.getElementById('csv-file-input') as HTMLInputElement | null
-    input?.click()
-  }, [])
+    if (disabled) return
+    inputRef.current?.click()
+  }, [disabled])
 
   const handleSelect = React.useCallback(
     (files: FileList | null) => {
-      if (!files || files.length === 0) return
+      if (disabled || !files || files.length === 0) return
       const file = files[0]
       const error = validateFile(file)
       if (error) {
@@ -50,16 +52,17 @@ export function FileDropzone({
       setValidationError(null)
       onFileSelected(file)
     },
-    [validateFile, onFileSelected]
+    [disabled, validateFile, onFileSelected]
   )
 
   const handleDragOver = React.useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
       event.preventDefault()
       event.stopPropagation()
+      if (disabled) return
       setIsDragActive(true)
     },
-    []
+    [disabled]
   )
 
   const handleDragLeave = React.useCallback(
@@ -76,6 +79,7 @@ export function FileDropzone({
       event.preventDefault()
       event.stopPropagation()
       setIsDragActive(false)
+      if (disabled) return
       const file = event.dataTransfer.files[0]
       if (!file) return
       const error = validateFile(file)
@@ -86,7 +90,7 @@ export function FileDropzone({
       setValidationError(null)
       onFileSelected(file)
     },
-    [validateFile, onFileSelected]
+    [disabled, validateFile, onFileSelected]
   )
 
   const dropZoneClass = React.useMemo(
@@ -111,8 +115,10 @@ export function FileDropzone({
         onClick={handleFileInputClick}
         role="button"
         tabIndex={disabled ? -1 : 0}
+        aria-disabled={disabled || undefined}
         aria-label="Drag and drop a CSV file here, or click to browse"
         onKeyDown={(event) => {
+          if (disabled) return
           if (event.key === 'Enter' || event.key === ' ') {
             event.preventDefault()
             handleFileInputClick()
@@ -120,11 +126,15 @@ export function FileDropzone({
         }}
       >
         <input
-          id="csv-file-input"
+          ref={inputRef}
+          id={inputId}
           type="file"
           accept={accept}
           className="sr-only"
-          onChange={(event) => handleSelect(event.target.files)}
+          onChange={(event) => {
+            handleSelect(event.target.files)
+            event.target.value = ''
+          }}
           disabled={disabled}
         />
         <div className="flex flex-col items-center justify-center gap-3">
@@ -135,7 +145,7 @@ export function FileDropzone({
             {isDragActive ? 'Drop CSV file here' : 'Drag and drop a CSV file'}
           </h3>
           <p className="text-xs text-text-secondary">
-            or <span className="font-medium underline underline-offset-4 hover:text-primary cursor-pointer" onClick={handleFileInputClick}>browse files</span>
+            or <span className="font-medium underline underline-offset-4">browse files</span>
           </p>
           <p className="text-xs text-text-muted">
             CSV only • {maxSizeBytes ? `Max ${Math.round(maxSizeBytes / (1024 * 1024))} MB` : ''}

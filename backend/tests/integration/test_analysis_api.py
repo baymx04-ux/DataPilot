@@ -9,8 +9,9 @@ Tests cover:
 """
 
 from datetime import datetime, timezone, timedelta
-from fastapi.testclient import TestClient
 import uuid
+
+from fastapi.testclient import TestClient
 
 from app.api.deps import get_db, get_orchestrator
 from app.core.rate_limit import auth_rate_limiter
@@ -49,25 +50,30 @@ def _override_get_db():
 app.dependency_overrides[get_db] = _override_get_db
 
 
+def _unique_email(email: str) -> str:
+    """Append a unique suffix so tests can rerun against a live database."""
+    local, _, domain = email.partition("@")
+    return f"{local}-{uuid.uuid4().hex[:8]}@{domain or 'example.com'}"
+
+
 def _register_and_login(email: str = "analysis@example.com") -> TestClient:
-    """Register a user and return an authenticated test client."""
-    client.cookies.clear()
+    """Register a user and return an isolated authenticated test client."""
+    c = TestClient(app)
     auth_rate_limiter.reset()
-    client.post(
+    unique_email = _unique_email(email)
+    c.post(
         "/api/v1/auth/register",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
-    resp = client.post(
+    resp = c.post(
         "/api/v1/auth/login",
-        json={"email": email, "password": "securePass123"},
+        json={"email": unique_email, "password": "securePass123"},
     )
     assert resp.status_code == 200, resp.text
-    # Login sets the CSRF cookie; echo it in the header for state-changing
-    # requests so the CSRF dependency is satisfied for the whole session.
-    csrf_token = client.cookies.get("csrf_token")
+    csrf_token = c.cookies.get("csrf_token")
     if csrf_token:
-        client.headers["X-CSRF-Token"] = csrf_token
-    return client
+        c.headers["X-CSRF-Token"] = csrf_token
+    return c
 
 
 def _upload_csv(c: TestClient, name: str = "data.csv") -> str:
@@ -551,5 +557,54 @@ def test_analyze_returns_structured_result():
     assert data["method_details"]["required_columns"] == ["city", "revenue"]
     assert data["verification"]["comparison_status"] == "verified"
     assert data["verification"]["metric_name"] == "revenue_by_city"
+
+    # Fetching messages after analysis must deserialize stored metadata_json
+    messages_resp = c.get(f"/api/v1/conversations/{conv_id}/messages")
+    assert messages_resp.status_code == 200, messages_resp.text
+    messages = messages_resp.json()
+    assert len(messages) == 2
+    assert messages[1]["role"] == "assistant"
+    assert messages[1]["metadata_json"] == {
+        "run_id": run_id,
+        "status": "completed",
+        "verification_status": "verified",
+    }
+
+
+def test_analyze_forces_user_message_role():
+    """POST /analyze stores the triggering message as role=user even if not sent as user."""
+    c = _register_and_login("analysis_force_role@example.com")
+    dataset_id = _upload_csv(c)
+    conv_id = _create_conversation(c, dataset_id)
+
+    run_id = str(uuid.uuid4())
+    fake_response = AnalysisRunResponse(
+        run_id=run_id,
+        status="completed",
+        answer="Done.",
+        verification_status="verified",
+        error_message=None,
+        attempt_count=1,
+        conversation_id=conv_id,
+    )
+    app.dependency_overrides[get_orchestrator] = lambda: _FakeOrchestrator(
+        fake_response
+    )
+    try:
+        response = c.post(
+            f"/api/v1/conversations/{conv_id}/analyze",
+            json={"role": "assistant", "content": "What is average age?"},
+        )
+    finally:
+        app.dependency_overrides.pop(get_orchestrator, None)
+
+    assert response.status_code == 200, response.text
+    messages_resp = c.get(f"/api/v1/conversations/{conv_id}/messages")
+    assert messages_resp.status_code == 200, messages_resp.text
+    messages = messages_resp.json()
+    assert len(messages) == 2
+    assert messages[0]["role"] == "user"
+    assert messages[0]["content"] == "What is average age?"
+    assert messages[1]["role"] == "assistant"
 
 

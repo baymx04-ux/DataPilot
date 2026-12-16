@@ -1,5 +1,5 @@
-import { useState, useCallback, useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   datasetsApi,
   handleDatasetError,
@@ -30,7 +30,7 @@ import {
   ChevronLeft,
   Send,
   AlertCircle,
-  Clock,
+  MessageSquare,
 } from 'lucide-react'
 
 function formatDate(isoString: string): string {
@@ -52,11 +52,7 @@ function formatFileSize(bytes: number | null): string {
   return `${bytes} bytes`
 }
 
-function escapeHtml(text: string): string {
-  const div = document.createElement('div')
-  div.textContent = text
-  return div.innerHTML
-}
+const MAX_QUESTION_LENGTH = 50_000
 
 const VERIFICATION_STATUSES: AnalysisVerificationStatus[] = [
   'verified',
@@ -84,7 +80,7 @@ function DatasetContextHeader({
   onBack: () => void
 }) {
   return (
-    <div className="flex items-center gap-4 mb-6">
+    <div className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3">
       <Button
         type="button"
         variant="ghost"
@@ -95,15 +91,23 @@ function DatasetContextHeader({
         <ChevronLeft className="w-4 h-4 mr-2" />
         Back to dataset
       </Button>
-      <div className="flex-1">
-        <h1 className="text-xl font-semibold text-text">
-          {escapeHtml(dataset.name)}
+      <div className="min-w-0 flex-1 basis-60">
+        <h1
+          className="truncate text-xl font-semibold text-text"
+          title={dataset.name}
+        >
+          {dataset.name}
         </h1>
-        <p className="text-xs text-text-muted truncate max-w-xs">
-          {escapeHtml(dataset.original_filename)}
-        </p>
+        {dataset.original_filename !== dataset.name && (
+          <p
+            className="truncate text-xs text-text-muted"
+            title={dataset.original_filename}
+          >
+            {dataset.original_filename}
+          </p>
+        )}
       </div>
-      <div className="flex gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Badge variant="outline" className="text-xs">
           {formatFileSize(dataset.file_size_bytes)}
         </Badge>
@@ -149,7 +153,7 @@ function ResultsCanvas({
 }) {
   if (loading) {
     return (
-      <Card className="p-6 h-full flex flex-col">
+      <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 rounded-md bg-surface-muted text-text-secondary">
             <FileText className="w-5 h-5" />
@@ -165,7 +169,7 @@ function ResultsCanvas({
 
   if (error) {
     return (
-      <Card className="p-6 h-full flex flex-col">
+      <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2 rounded-md bg-surface-muted text-text-secondary">
             <FileText className="w-5 h-5" />
@@ -184,7 +188,7 @@ function ResultsCanvas({
 
   if (!result) {
     return (
-      <Card className="p-6 h-full flex flex-col items-center justify-center">
+      <Card className="flex h-full min-h-0 flex-col items-center justify-center overflow-hidden p-6">
         <div className="p-3 rounded-md bg-surface-muted text-text-secondary">
           <FileText className="w-6 h-6" />
         </div>
@@ -199,7 +203,7 @@ function ResultsCanvas({
   }
 
   return (
-    <Card className="p-6 h-full flex flex-col">
+    <Card className="flex h-full min-h-0 flex-col overflow-hidden p-6">
       <div className="flex items-center gap-3 mb-4">
         <div className="p-2 rounded-md bg-primary-soft text-primary">
           <FileText className="w-5 h-5" />
@@ -207,7 +211,7 @@ function ResultsCanvas({
         <h2 className="text-sm font-semibold text-text">Analysis results</h2>
       </div>
 
-      <div className="flex-1 space-y-4">
+      <div className="-mr-2 min-h-0 flex-1 space-y-4 overflow-y-auto pr-2 [scrollbar-gutter:stable]">
         {/* Direct answer (React escapes text; newlines preserved) */}
         <div className="text-sm text-text leading-relaxed max-w-none">
           <p className="whitespace-pre-wrap">{result.answer}</p>
@@ -287,21 +291,30 @@ function ResultsCanvas({
 /** Individual message bubble in the conversation thread. */
 function MessageBubble({ message }: { message: MessageRead }) {
   const isUser = message.role === 'user'
+  const content = message.content?.trim()
   return (
-    <div
-      className={`flex ${
-        isUser ? 'justify-end' : 'justify-start'
-      } mb-4`}
-    >
+    <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+        className={`min-w-0 max-w-[85%] rounded-xl px-3.5 py-2.5 text-sm ${
           isUser
-            ? 'bg-primary-soft text-primary'
-            : 'bg-surface border border-border text-text'
+            ? 'rounded-br-sm bg-primary-soft text-primary'
+            : 'rounded-bl-sm border border-border bg-surface text-text'
         }`}
       >
-        <p className="whitespace-pre-wrap">{escapeHtml(message.content)}</p>
-        <p className="text-[10px] text-text-muted mt-1">
+        {content ? (
+          <p className="whitespace-pre-wrap break-words leading-relaxed">
+            {message.content}
+          </p>
+        ) : (
+          <p className="text-sm italic text-text-muted">
+            No message content was recorded.
+          </p>
+        )}
+        <p
+          className={`mt-1 text-[11px] ${
+            isUser ? 'text-primary/70' : 'text-text-muted'
+          }`}
+        >
           {formatDate(message.created_at)}
         </p>
       </div>
@@ -320,6 +333,15 @@ function ConversationThread({
   disabled: boolean
 }) {
   const [question, setQuestion] = useState('')
+  const messagesRef = useRef<HTMLDivElement>(null)
+
+  // Keep the newest message visible whenever messages are added or loaded.
+  useEffect(() => {
+    const container = messagesRef.current
+    if (container) {
+      container.scrollTop = container.scrollHeight
+    }
+  }, [messages.length])
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault()
@@ -329,20 +351,35 @@ function ConversationThread({
     setQuestion('')
   }
 
+  const atLimit = question.length >= MAX_QUESTION_LENGTH
+
   return (
-    <Card className="p-6 h-full flex flex-col">
-      <div className="flex items-center gap-3 mb-4">
-        <div className="p-2 rounded-md bg-surface-muted text-text-secondary">
-          <Clock className="w-5 h-5" />
+    <Card className="flex min-h-0 flex-col overflow-hidden md:h-full">
+      <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-4">
+        <div className="rounded-md bg-surface-muted p-2 text-text-secondary">
+          <MessageSquare className="h-5 w-5" aria-hidden="true" />
         </div>
-        <h2 className="text-sm font-semibold text-text">Conversation</h2>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold text-text">Conversation</h2>
+          {messages.length > 0 && (
+            <p className="text-xs text-text-muted">
+              {messages.length}{' '}
+              {messages.length === 1 ? 'message' : 'messages'}
+            </p>
+          )}
+        </div>
       </div>
 
-      <div className="flex-1 overflow-y-auto space-y-4 pb-4">
+      <div
+        ref={messagesRef}
+        role="log"
+        aria-label="Conversation messages"
+        className="min-h-0 max-h-[55vh] flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-4 [scrollbar-gutter:stable] md:max-h-none"
+      >
         {messages.length === 0 ? (
-          <div className="text-center py-8">
-            <p className="text-sm text-text-muted">
-              No messages yet. Ask a question to start.
+          <div className="flex h-full min-h-[8rem] items-center justify-center text-center">
+            <p className="max-w-xs text-sm text-text-muted">
+              No messages yet. Ask a question below to start an analysis.
             </p>
           </div>
         ) : (
@@ -352,27 +389,36 @@ function ConversationThread({
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-2">
+      <form
+        onSubmit={handleSubmit}
+        className="flex shrink-0 flex-col gap-2 border-t border-border bg-surface px-5 py-4"
+      >
         <Textarea
           id="question-composer"
           label="Ask a question about this dataset"
           value={question}
           onChange={(event) => setQuestion(event.target.value)}
           disabled={disabled}
+          maxLength={MAX_QUESTION_LENGTH}
           placeholder="e.g. What is the average revenue by product?"
-          className="min-h-[100px] md:min-h-[120px]"
+          className="max-h-48 min-h-[96px] resize-y md:min-h-[112px]"
         />
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-text-muted">
-            {question.length} / 50000 characters
+        <div className="flex items-center justify-between gap-3">
+          <p
+            className={`text-xs ${
+              atLimit ? 'text-danger' : 'text-text-muted'
+            }`}
+          >
+            {question.length.toLocaleString()} /{' '}
+            {MAX_QUESTION_LENGTH.toLocaleString()} characters
           </p>
           <Button
             type="submit"
             disabled={disabled || question.trim().length === 0}
             className="flex-shrink-0"
           >
-            <Send className="w-4 h-4 mr-2" />
-            Send
+            <Send className="h-4 w-4 mr-2" aria-hidden="true" />
+            {disabled ? 'Sending…' : 'Send'}
           </Button>
         </div>
       </form>
@@ -382,6 +428,8 @@ function ConversationThread({
 
 export default function AnalysisWorkspace() {
   const { datasetId } = useParams()
+  const [searchParams] = useSearchParams()
+  const conversationParam = searchParams.get('conversation')
   const navigate = useNavigate()
 
   const [dataset, setDataset] = useState<DatasetDetail | null>(null)
@@ -391,38 +439,76 @@ export default function AnalysisWorkspace() {
   const [messages, setMessages] = useState<MessageRead[]>([])
   const [result, setResult] = useState<AnalysisResultView | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [analysisError, setAnalysisError] = useState<string | null>(null)
+  const [failedQuestion, setFailedQuestion] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
+
+  const datasetRequestRef = useRef(0)
+  const conversationRequestRef = useRef(0)
 
   const loadDataset = useCallback(async () => {
     if (!datasetId) return
+    const requestId = ++datasetRequestRef.current
     try {
       const detail = await datasetsApi.get(datasetId)
+      if (requestId !== datasetRequestRef.current) return
       setDataset(detail)
     } catch (err) {
+      if (requestId !== datasetRequestRef.current) return
       setError(handleDatasetError(err).message)
     }
   }, [datasetId])
 
   const loadConversation = useCallback(async () => {
     if (!datasetId) return
+    const requestId = ++conversationRequestRef.current
     try {
-      const conversations = await conversationsApi.list()
-      const existing = conversations.find(
-        (c) => c.dataset_id === datasetId
-      )
-      if (existing) {
-        setConversation(existing)
-        const msgList = await conversationsApi.getMessages(existing.id)
+      let target: ConversationRead | null = null
+      if (conversationParam) {
+        target = await conversationsApi.get(conversationParam)
+        if (requestId !== conversationRequestRef.current) return
+        if (target.dataset_id !== datasetId) {
+          setConversation(null)
+          setMessages([])
+          setError('The requested conversation does not belong to this dataset.')
+          return
+        }
+      } else {
+        const conversations = await conversationsApi.list()
+        if (requestId !== conversationRequestRef.current) return
+        target = conversations.find((c) => c.dataset_id === datasetId) ?? null
+      }
+
+      if (requestId !== conversationRequestRef.current) return
+      setConversation(target)
+      if (target) {
+        const msgList = await conversationsApi.getMessages(target.id)
+        if (requestId !== conversationRequestRef.current) return
         setMessages(msgList)
+      } else {
+        setMessages([])
       }
     } catch (err) {
+      if (requestId !== conversationRequestRef.current) return
+      setConversation(null)
+      setMessages([])
       setError(handleConversationError(err).message)
     }
-  }, [datasetId])
+  }, [datasetId, conversationParam])
 
   useEffect(() => {
-    loadDataset()
-    loadConversation()
+    setError(null)
+    setResult(null)
+    setAnalysisError(null)
+    setFailedQuestion(null)
+    setConversation(null)
+    setMessages([])
+    void loadDataset()
+    void loadConversation()
+    return () => {
+      datasetRequestRef.current += 1
+      conversationRequestRef.current += 1
+    }
   }, [loadDataset, loadConversation])
 
   const handleAsk = useCallback(
@@ -430,9 +516,11 @@ export default function AnalysisWorkspace() {
       if (!datasetId) return
 
       setError(null)
+      setAnalysisError(null)
       setResult(null)
       setSending(true)
 
+      let optimisticId: string | null = null
       try {
         // Ensure a conversation exists for this dataset.
         let conv = conversation
@@ -448,12 +536,23 @@ export default function AnalysisWorkspace() {
           setMessages([])
         }
 
-        // Add the user message.
-        const userMessage = await conversationsApi.addMessage(conv.id, {
-          role: 'user',
-          content: question,
-        })
-        setMessages((prev) => [...prev, userMessage])
+        // Optimistically show the user message; POST /analyze persists both
+        // the user message and the assistant message in PostgreSQL.
+        const pendingId = `pending-user-${Date.now()}-${Math.random()
+          .toString(36)
+          .slice(2)}`
+        optimisticId = pendingId
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: pendingId,
+            conversation_id: conv.id,
+            role: 'user',
+            content: question,
+            metadata_json: null,
+            created_at: new Date().toISOString(),
+          },
+        ])
 
         // Trigger the real analysis pipeline via the backend.
         const analysisResult = await conversationsApi.analyze(conv.id, {
@@ -461,12 +560,32 @@ export default function AnalysisWorkspace() {
           content: question,
         })
 
+        // Refresh persisted messages from the backend to avoid duplicates.
+        const updatedMessages = await conversationsApi.getMessages(conv.id)
+        setMessages(updatedMessages)
+
+        if (
+          (analysisResult.status === 'failed' ||
+            analysisResult.status === 'blocked') &&
+          !analysisResult.answer
+        ) {
+          setFailedQuestion(question)
+          setAnalysisError(
+            analysisResult.error_message ??
+              `Analysis ${analysisResult.status}. Run ID: ${analysisResult.run_id}`
+          )
+          return
+        }
+
         // Map the backend analysis result into the workspace view. Every
         // field comes from actual backend output; nothing is synthesized.
         const verification = analysisResult.verification
         const view: AnalysisResultView = {
           question,
-          answer: analysisResult.answer ?? 'No answer returned.',
+          answer:
+            analysisResult.answer ??
+            analysisResult.error_message ??
+            'No answer returned.',
           table:
             analysisResult.table ?? { columns: [], rows: [], truncated: false },
           verificationStatus: toVerificationStatus(
@@ -484,15 +603,16 @@ export default function AnalysisWorkspace() {
           methodDetails: analysisResult.method_details,
         }
         setResult(view)
-
-        // Add the assistant message.
-        const assistantMessage = await conversationsApi.addMessage(conv.id, {
-          role: 'assistant',
-          content: analysisResult.answer ?? 'No answer returned.',
-        })
-        setMessages((prev) => [...prev, assistantMessage])
+        setFailedQuestion(null)
       } catch (err) {
-        setError(handleConversationError(err).message)
+        // Remove the optimistic message; the backend never persisted it.
+        if (optimisticId) {
+          setMessages((prev) =>
+            prev.filter((message) => message.id !== optimisticId)
+          )
+        }
+        setFailedQuestion(question)
+        setAnalysisError(handleConversationError(err).message)
       } finally {
         setSending(false)
       }
@@ -507,8 +627,9 @@ export default function AnalysisWorkspace() {
         description="Please check your connection and try again."
         error={error}
         onRetry={() => {
-          loadDataset()
-          loadConversation()
+          setError(null)
+          void loadDataset()
+          void loadConversation()
         }}
       />
     )
@@ -530,24 +651,25 @@ export default function AnalysisWorkspace() {
         onBack={() => navigate(`/datasets/${datasetId}`)}
       />
 
-      <div
-        className="grid gap-6 md:grid-cols-12 h-[calc(100vh-14rem)] max-h-[calc(100vh-14rem)]"
-      >
+      <div className="grid min-w-0 gap-6 md:h-[calc(100dvh-14rem)] md:min-h-[32rem] md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
         {/* Results canvas — larger area, more visual emphasis */}
-        <div className="md:col-span-7">
+        <div className="min-h-0 min-w-0 md:col-span-7 md:h-full">
           <ResultsCanvas
             result={result}
             loading={sending && !result}
-            error={error}
+            error={analysisError}
             onRetry={() => {
-              loadDataset()
-              loadConversation()
+              if (failedQuestion) {
+                void handleAsk(failedQuestion)
+              } else {
+                setAnalysisError(null)
+              }
             }}
           />
         </div>
 
         {/* Conversation thread + composer — secondary area */}
-        <div className="md:col-span-5">
+        <div className="min-h-0 min-w-0 md:col-span-5 md:h-full">
           <ConversationThread
             messages={messages}
             onAsk={handleAsk}

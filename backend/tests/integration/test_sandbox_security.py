@@ -19,24 +19,78 @@ Marked with ``pytest.mark.integration`` — run only when Docker is available:
 """
 
 import json
-import os
-import subprocess
 import tempfile
 from pathlib import Path
 
-import pytest
 import docker
+import pytest
 
+from app.core.config import settings
 from app.services.sandbox.manager import SandboxManager
 from app.services.sandbox.output import SandboxOutput, validate_sandbox_output
 
 pytestmark = pytest.mark.integration
 
 # Helper to run a snippet of Python code inside the sandbox container directly
-# via the Docker SDK, bypassing the manager (to test container-level isolation).
+# via the Docker SDK, bypassing the manager and runner's restricted builtins
+# (to test container-level isolation with full Python builtins available).
+
+_TEST_HARNESS = """
+import contextlib
+import io
+import json
+import os
+import sys
+import traceback
+
+# Record the original process so forked children created by generated code
+# cannot race with the parent and corrupt /output/result.json.
+_initial_pid = os.getpid()
+
+status = "ok"
+exit_code = 0
+result = None
+stdout_buf = io.StringIO()
+stderr_buf = io.StringIO()
+stderr = ""
+
+try:
+    with open("/input/job_code.py", "r", encoding="utf-8") as fh:
+        source = fh.read()
+    namespace = {}
+    with contextlib.redirect_stdout(stdout_buf), contextlib.redirect_stderr(stderr_buf):
+        exec(compile(source, "job_code.py", "exec"), namespace, namespace)
+    result = namespace.get("result")
+except BaseException:
+    status = "error"
+    exit_code = 1
+    stderr = traceback.format_exc()
+
+stdout = stdout_buf.getvalue()[:1_000_000]
+stderr = (stderr + stderr_buf.getvalue())[:1_000_000]
+output = {
+    "status": status,
+    "stdout": stdout,
+    "stderr": stderr,
+    "exit_code": exit_code,
+    "duration_ms": 0,
+    "result": result,
+    "chart_spec": None,
+    "truncated": len(stdout_buf.getvalue()) > 1_000_000,
+}
+if os.getpid() != _initial_pid:
+    os._exit(0)
+with open("/output/result.json", "w", encoding="utf-8") as fh:
+    json.dump(output, fh, default=str)
+sys.exit(exit_code)
+"""
 
 
-def _run_in_container(code: str, image: str = "datapilot-sandbox:latest"):
+def _run_in_container(
+    code: str,
+    image: str = "datapilot-sandbox:latest",
+    extra_input_files: dict[str, str] | None = None,
+):
     """Run code in the sandbox container and return the parsed result.json."""
     client = docker.from_env()
     try:
@@ -47,21 +101,17 @@ def _run_in_container(code: str, image: str = "datapilot-sandbox:latest"):
             output_dir.mkdir()
             # Create a tiny CSV dataset
             (input_dir / "data.csv").write_text("city,revenue\nNYC,100\nLA,200\n")
+            (input_dir / "harness.py").write_text(_TEST_HARNESS)
+            (input_dir / "job_code.py").write_text(code)
+            for name, content in (extra_input_files or {}).items():
+                (input_dir / name).write_text(content)
 
             container = client.containers.run(
                 image=image,
-                command=[
-                    "python",
-                    "/home/datapilot/runner.py",
-                    "--code",
-                    code,
-                    "--input",
-                    "/input/data.csv",
-                    "--output",
-                    "/output/result.json",
-                    "--timeout",
-                    "10",
-                ],
+                # Override the runner entrypoint so container-level isolation
+                # is tested with unrestricted Python builtins inside the
+                # already-restricted container.
+                entrypoint=["python", "/input/harness.py"],
                 volumes={
                     str(input_dir): {"bind": "/input", "mode": "ro"},
                     str(output_dir): {"bind": "/output", "mode": "rw"},
@@ -79,21 +129,44 @@ def _run_in_container(code: str, image: str = "datapilot-sandbox:latest"):
                 stdout=True,
                 stderr=True,
             )
-            wait_result = container.wait(timeout=10)
-            exit_code = int(wait_result.get("StatusCode", 1))
-
-            output_file = output_dir / "result.json"
-            if output_file.exists():
-                with open(output_file, "r", encoding="utf-8") as fh:
-                    raw = json.load(fh)
+            try:
                 try:
-                    return validate_sandbox_output(raw), exit_code
+                    wait_result = container.wait(timeout=10)
+                    exit_code = int(wait_result.get("StatusCode", 1))
                 except Exception:
-                    return raw, exit_code
-            else:
-                logs = container.logs().decode("utf-8", errors="replace")
-                return {"status": "error", "stderr": logs[:500], "exit_code": exit_code}, exit_code
-            container.remove(force=True)
+                    try:
+                        container.kill()
+                    except Exception:
+                        pass
+                    logs = container.logs().decode("utf-8", errors="replace")
+                    return {
+                        "status": "timeout",
+                        "stderr": logs[:500],
+                        "exit_code": 124,
+                    }, 124
+
+                output_file = output_dir / "result.json"
+                if output_file.exists():
+                    with open(output_file, "r", encoding="utf-8") as fh:
+                        raw = json.load(fh)
+                    try:
+                        return validate_sandbox_output(raw).model_dump(), exit_code
+                    except Exception:
+                        return raw, exit_code
+                else:
+                    logs = container.logs().decode(
+                        "utf-8", errors="replace"
+                    )
+                    return {
+                        "status": "error",
+                        "stderr": logs[:500],
+                        "exit_code": exit_code,
+                    }, exit_code
+            finally:
+                try:
+                    container.remove(force=True)
+                except Exception:
+                    pass
     finally:
         client.close()
 
@@ -116,11 +189,12 @@ def test_network_isolation():
 
 def test_no_host_file_access():
     """Generated code cannot read arbitrary host files."""
-    code = (
-        "result = open('/etc/passwd').read()[:100]"
-    )
-    output, exit_code = _run_in_container(code)
-    # Should either error or return empty (file not found in container)
+    with tempfile.TemporaryDirectory() as tmp:
+        host_secret = Path(tmp) / "host-secret.txt"
+        host_secret.write_text("host-only-secret")
+        code = f"result = open({str(host_secret)!r}).read()"
+        output, exit_code = _run_in_container(code)
+    # The host path is not mounted into the container.
     assert output.get("status") == "error" or output.get("result") is None
 
 

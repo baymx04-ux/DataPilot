@@ -1,6 +1,7 @@
 import * as React from 'react'
 import {
   authApi,
+  handleAuthError,
   type LoginPayload,
   type RegisterPayload,
   type UserRead,
@@ -47,16 +48,24 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = React.useCallback(
     async (payload: LoginPayload) => {
-      await authApi.login(payload)
-      await refreshUser()
+      try {
+        await authApi.login(payload)
+        await refreshUser()
+      } catch (error) {
+        throw handleAuthError(error)
+      }
     },
     [refreshUser]
   )
 
   const register = React.useCallback(
     async (payload: RegisterPayload) => {
-      await authApi.register(payload)
-      await refreshUser()
+      try {
+        await authApi.register(payload)
+        await refreshUser()
+      } catch (error) {
+        throw handleAuthError(error)
+      }
     },
     [refreshUser]
   )

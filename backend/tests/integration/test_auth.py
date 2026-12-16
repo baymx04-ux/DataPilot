@@ -1,5 +1,7 @@
 """Integration tests for authentication endpoints."""
 
+import uuid
+
 from fastapi.testclient import TestClient
 
 from app.api.deps import get_db
@@ -26,17 +28,25 @@ app.dependency_overrides[get_db] = _override_get_db
 
 
 def _reset_state():
-    """Reset rate limiter and clear cookies before each test."""
+    """Reset rate limiter and auth/CSRF state before each test."""
     auth_rate_limiter.reset()
     client.cookies.clear()
+    if "X-CSRF-Token" in client.headers:
+        del client.headers["X-CSRF-Token"]
+
+
+def _unique_email(prefix: str) -> str:
+    """Return a unique email so tests can rerun against a live database."""
+    return f"{prefix}-{uuid.uuid4().hex[:8]}@example.com"
 
 
 def test_register_valid_user():
     """POST /api/v1/auth/register creates a user and sets the auth cookie."""
     _reset_state()
+    email = _unique_email("newuser")
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "newuser@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     assert response.status_code == 201, response.text
     data = response.json()
@@ -48,13 +58,14 @@ def test_register_valid_user():
 def test_register_duplicate_email():
     """Registering the same email twice returns 409."""
     _reset_state()
+    email = _unique_email("dup")
     client.post(
         "/api/v1/auth/register",
-        json={"email": "dup@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "dup@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     assert response.status_code == 409, response.text
 
@@ -64,7 +75,7 @@ def test_register_weak_password():
     _reset_state()
     response = client.post(
         "/api/v1/auth/register",
-        json={"email": "short@example.com", "password": "short"},
+        json={"email": _unique_email("short"), "password": "short"},
     )
     assert response.status_code in (400, 422), response.text
 
@@ -72,13 +83,14 @@ def test_register_weak_password():
 def test_login_valid_credentials():
     """POST /api/v1/auth/login returns a token for valid credentials."""
     _reset_state()
+    email = _unique_email("loginuser")
     client.post(
         "/api/v1/auth/register",
-        json={"email": "loginuser@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "loginuser@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     assert response.status_code == 200, response.text
     data = response.json()
@@ -89,13 +101,14 @@ def test_login_valid_credentials():
 def test_login_invalid_password():
     """POST /api/v1/auth/login returns 401 for wrong password."""
     _reset_state()
+    email = _unique_email("wrong")
     client.post(
         "/api/v1/auth/register",
-        json={"email": "wrong@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     response = client.post(
         "/api/v1/auth/login",
-        json={"email": "wrong@example.com", "password": "wrongPass123"},
+        json={"email": email, "password": "wrongPass123"},
     )
     assert response.status_code == 401, response.text
 
@@ -113,20 +126,21 @@ def test_login_nonexistent_user():
 def test_get_me_authenticated():
     """GET /api/v1/auth/me returns the user profile with a valid cookie."""
     _reset_state()
+    email = _unique_email("me")
     client.post(
         "/api/v1/auth/register",
-        json={"email": "me@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     login_resp = client.post(
         "/api/v1/auth/login",
-        json={"email": "me@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
     assert login_resp.status_code == 200, login_resp.text
 
     response = client.get("/api/v1/auth/me")
     assert response.status_code == 200, response.text
     data = response.json()
-    assert data["email"] == "me@example.com"
+    assert data["email"] == email
     assert data["is_active"] is True
 
 
@@ -140,14 +154,17 @@ def test_get_me_unauthenticated():
 def test_logout_clears_cookie():
     """POST /api/v1/auth/logout clears the auth cookie."""
     _reset_state()
+    email = _unique_email("logout")
     client.post(
         "/api/v1/auth/register",
-        json={"email": "logout@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
-    client.post(
+    login_resp = client.post(
         "/api/v1/auth/login",
-        json={"email": "logout@example.com", "password": "securePass123"},
+        json={"email": email, "password": "securePass123"},
     )
+    assert login_resp.status_code == 200, login_resp.text
+    client.headers["X-CSRF-Token"] = client.cookies.get("csrf_token") or ""
 
     response = client.post("/api/v1/auth/logout")
     assert response.status_code == 204, response.text

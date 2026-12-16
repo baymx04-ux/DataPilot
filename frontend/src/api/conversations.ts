@@ -14,7 +14,7 @@ export interface ConversationRead {
 }
 
 export interface MessageCreate {
-  role: string
+  role: 'user' | 'assistant'
   content: string
 }
 
@@ -104,6 +104,13 @@ export const conversationsApi = {
 
   list: async (): Promise<ConversationRead[]> => {
     const response = await api.get<ConversationRead[]>('/api/v1/conversations')
+    return response.data
+  },
+
+  get: async (conversationId: string): Promise<ConversationRead> => {
+    const response = await api.get<ConversationRead>(
+      `/api/v1/conversations/${conversationId}`
+    )
     return response.data
   },
 
