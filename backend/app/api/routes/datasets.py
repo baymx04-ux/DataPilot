@@ -10,7 +10,6 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, get_db
 from app.core.config import settings
-from app.core.csrf import require_csrf
 from app.services.cache.service import CacheService
 from app.database.models.dataset import Dataset
 from app.database.models.user import User
@@ -98,7 +97,6 @@ def upload_dataset(
     current_user: Annotated[User, Depends(get_current_user)],
     file: Annotated[UploadFile, File(...)] = ...,
     db: Session = Depends(get_db),
-    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> DatasetUploadResponse:
     """Upload and validate a CSV file.
 
@@ -281,7 +279,6 @@ def delete_dataset(
     current_user: Annotated[User, Depends(get_current_user)],
     dataset_id: Annotated[uuid.UUID, Path(...)],
     db: Session = Depends(get_db),
-    csrf_valid: Annotated[None, Depends(require_csrf)] = None,
 ) -> None:
     """Delete a dataset's physical file and database record.
 
