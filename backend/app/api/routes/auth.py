@@ -23,7 +23,7 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         value=token,
         httponly=True,
         secure=settings.APP_ENV == "production",
-        samesite="lax",
+        samesite="lax" if settings.APP_ENV != "production" else "none",
         path="/",
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
