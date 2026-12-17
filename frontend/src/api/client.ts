@@ -4,35 +4,33 @@ const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 
 export const api: AxiosInstance = axios.create({
   baseURL: API_BASE_URL,
-  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
 })
 
-// State-changing methods that must carry the CSRF token (double-submit cookie).
-const CSRF_PROTECTED_METHODS = new Set(['post', 'put', 'patch', 'delete'])
+const TOKEN_KEY = 'datapilot_token'
 
-/** Read a non-HTTP-only cookie by name (used for the `csrf_token` cookie). */
-function readCookie(name: string): string | null {
-  if (typeof document === 'undefined') return null
-  const match = document.cookie
-    .split('; ')
-    .find((row) => row.startsWith(`${name}=`))
-  return match ? decodeURIComponent(match.slice(name.length + 1)) : null
+export function getToken(): string | null {
+  if (typeof window === 'undefined') return null
+  return window.localStorage.getItem(TOKEN_KEY)
 }
 
-// Request interceptor: cookies are sent automatically (withCredentials: true),
-// and the CSRF token cookie is echoed in the X-CSRF-Token header so the backend
-// double-submit check passes on state-changing requests.
+export function setToken(token: string | null) {
+  if (typeof window === 'undefined') return
+  if (token) {
+    window.localStorage.setItem(TOKEN_KEY, token)
+  } else {
+    window.localStorage.removeItem(TOKEN_KEY)
+  }
+}
+
+// Request interceptor: attach Bearer token from localStorage on every request.
 api.interceptors.request.use(
   (config) => {
-    const method = (config.method ?? 'get').toLowerCase()
-    if (CSRF_PROTECTED_METHODS.has(method) && !config.headers.has('X-CSRF-Token')) {
-      const csrfToken = readCookie('csrf_token')
-      if (csrfToken) {
-        config.headers.set('X-CSRF-Token', csrfToken)
-      }
+    const token = getToken()
+    if (token) {
+      config.headers.set('Authorization', `Bearer ${token}`)
     }
     return config
   },
@@ -62,6 +60,7 @@ api.interceptors.response.use(
       )
       const isGuestRoute = GUEST_ROUTES.includes(window.location.pathname)
       if (!isAuthEndpoint && !isGuestRoute) {
+        setToken(null)
         window.location.href = '/login'
       }
     }

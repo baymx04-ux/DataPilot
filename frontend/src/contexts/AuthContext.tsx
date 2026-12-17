@@ -6,6 +6,7 @@ import {
   type RegisterPayload,
   type UserRead,
 } from '../api/auth'
+import { setToken } from '../api/client'
 
 export interface AuthContextType {
   user: UserRead | null
@@ -49,7 +50,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = React.useCallback(
     async (payload: LoginPayload) => {
       try {
-        await authApi.login(payload)
+        const data = await authApi.login(payload)
+        setToken(data.access_token)
         await refreshUser()
       } catch (error) {
         throw handleAuthError(error)
@@ -61,7 +63,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const register = React.useCallback(
     async (payload: RegisterPayload) => {
       try {
-        await authApi.register(payload)
+        const data = await authApi.register(payload)
+        setToken(data.access_token)
         await refreshUser()
       } catch (error) {
         throw handleAuthError(error)
@@ -76,6 +79,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // Ignore logout errors - clear local state regardless
     }
+    setToken(null)
     setUser(null)
     setLoading(false)
   }, [])
