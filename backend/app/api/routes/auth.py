@@ -28,7 +28,12 @@ def _set_auth_cookie(response: Response, token: str) -> None:
         max_age=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
     )
     csrf_token = generate_csrf_token()
-    set_csrf_cookie(response, csrf_token, secure=settings.APP_ENV == "production")
+    set_csrf_cookie(
+        response,
+        csrf_token,
+        secure=settings.APP_ENV == "production",
+        samesite="none" if settings.APP_ENV == "production" else "lax",
+    )
 
 
 def _clear_auth_cookie(response: Response) -> None:

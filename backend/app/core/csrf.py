@@ -24,14 +24,14 @@ def generate_csrf_token() -> str:
     return secrets.token_urlsafe(32)
 
 
-def set_csrf_cookie(response, token: str, secure: bool) -> None:
+def set_csrf_cookie(response, token: str, secure: bool, samesite: str = "lax") -> None:
     """Set the CSRF token cookie (non-HTTP-only so the frontend can read it)."""
     response.set_cookie(
         key="csrf_token",
         value=token,
         httponly=False,
         secure=secure,
-        samesite="lax",
+        samesite=samesite,
         path="/",
         max_age=None,  # session-length, tied to auth session
     )
