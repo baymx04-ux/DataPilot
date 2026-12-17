@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import Cookie, Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 
 from app.core.config import settings
 from app.core.security import verify_token
@@ -12,19 +12,21 @@ from app.database.session import SessionLocal, get_db
 
 
 def get_current_user_email(
-    access_token: Annotated[str | None, Cookie()] = None,
+    request: Request,
 ) -> str:
-    """Extract the current user's email from the HTTP-only cookie.
+    """Extract the current user's email from the Authorization: Bearer header.
 
     Raises 401 if no valid token is present.
     """
-    if access_token is None:
+    authorization = request.headers.get("Authorization")
+    if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Not authenticated",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    email = verify_token(access_token)
+    token = authorization[len("Bearer "):]
+    email = verify_token(token)
     if email is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
